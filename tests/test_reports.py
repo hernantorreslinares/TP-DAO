@@ -6,7 +6,8 @@ from pathlib import Path
 
 from inventario.database import connect, initialize_database
 from inventario.domain import PaymentInput, RefundLineInput, SaleLineInput
-from inventario.reporting import CSVExportStrategy, PDFExportStrategy, ReportService
+from inventario.reporting import (CSVExportStrategy, PDFExportStrategy, ReportService,
+                                  REPORT_FIELD_LABELS, report_display_value)
 from inventario.sales_service import SalesService
 from inventario.services import InventoryService
 
@@ -73,11 +74,25 @@ class ReportTests(unittest.TestCase):
         rows=self.reports.revenue("2026-05-10","2026-05-11")
         csv_path=self.root/"out.csv"; pdf_path=self.root/"out.pdf"
         self.reports.export("revenue",rows,csv_path,CSVExportStrategy())
-        with csv_path.open(encoding="utf-8-sig",newline="") as f: self.assertEqual(len(list(csv.DictReader(f))),2)
+        with csv_path.open(encoding="utf-8-sig",newline="") as f:
+            exported=list(csv.DictReader(f))
+        self.assertEqual(len(exported),2)
+        self.assertIn("Fecha",exported[0])
+        self.assertIn("Cobros (centavos)",exported[0])
+        self.assertEqual(exported[0]["Medio de pago"],"Efectivo")
         try: self.reports.export("revenue",rows,pdf_path,PDFExportStrategy())
         except RuntimeError as exc:
             self.skipTest(str(exc))
         self.assertTrue(pdf_path.exists()); self.assertGreater(pdf_path.stat().st_size,500)
+
+    def test_all_report_fields_have_spanish_labels(self):
+        reports=(self.reports.revenue(),self.reports.product_margin(),
+                 self.reports.stock_levels(),self.reports.rejected_packages())
+        for rows in reports:
+            self.assertTrue(rows)
+            self.assertFalse(set(rows[0])-REPORT_FIELD_LABELS.keys())
+        self.assertEqual(report_display_value("at_minimum",1),"Sí")
+        self.assertEqual(report_display_value("at_minimum",0),"No")
 
 
 if __name__=="__main__": unittest.main()

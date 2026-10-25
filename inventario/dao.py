@@ -10,6 +10,37 @@ class BaseDAO:
 
 
 class SalesDAO(BaseDAO):
+    def refund_history(self, start_date: str | None = None, end_date: str | None = None,
+                       sale_query: str = ""):
+        clauses = []
+        params = []
+        if start_date:
+            clauses.append("date(r.occurred_at) >= ?")
+            params.append(start_date)
+        if end_date:
+            clauses.append("date(r.occurred_at) <= ?")
+            params.append(end_date)
+        if sale_query:
+            clauses.append("(CAST(s.id AS TEXT) = ? OR instr(lower(rc.number), lower(?)) > 0)")
+            params.extend((sale_query, sale_query))
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        return list(self.connection.execute("""SELECT r.id, r.sale_id, r.occurred_at,
+            r.reason, r.total_cents, rc.number AS receipt_number, l.name AS location,
+            (SELECT cm.method FROM cash_movements cm
+             WHERE cm.refund_id = r.id AND cm.movement_type = 'REINTEGRO'
+             ORDER BY cm.id LIMIT 1) AS refund_method
+            FROM refunds r JOIN sales s ON s.id = r.sale_id
+            JOIN receipts rc ON rc.sale_id = s.id
+            JOIN locations l ON l.id = s.location_id""" + where +
+            " ORDER BY r.occurred_at DESC, r.id DESC", params))
+
+    def refund_details(self, refund_id: int):
+        return list(self.connection.execute("""SELECT rl.id, rl.refund_id, rl.sale_line_id,
+            p.code, p.name AS product_name, rl.quantity, rl.condition, rl.amount_cents
+            FROM refund_lines rl JOIN sale_lines sl ON sl.id = rl.sale_line_id
+            JOIN products p ON p.id = sl.product_id
+            WHERE rl.refund_id = ? ORDER BY rl.id""", (refund_id,)))
+
     def sale(self, sale_id: int):
         return self.connection.execute("SELECT s.*,r.number receipt_number FROM sales s JOIN receipts r ON r.sale_id=s.id WHERE s.id=?", (sale_id,)).fetchone()
 

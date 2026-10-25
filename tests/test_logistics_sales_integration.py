@@ -65,6 +65,25 @@ class LogisticsSalesIntegrationTests(unittest.TestCase):
         self.assertGreater(sale, 0)
         self.assertEqual(self.balance(), (1, 0))
 
+    def test_same_product_can_be_added_again_until_requested_total(self):
+        order = self.logistics.create_replenishment(self.local, [(self.product, 4)])
+        line_id = self.logistics.replenishment_lines(order)[0]["id"]
+        note = self.logistics.create_delivery_note(order, "R-REPEAT")
+        first = self.logistics.create_package(note, "B-REPEAT-1")
+        second = self.logistics.create_package(note, "B-REPEAT-2")
+        self.logistics.add_package_line(first, line_id, 1)
+        self.logistics.add_package_line(first, line_id, 1)
+        self.logistics.add_package_line(second, line_id, 1)
+        self.assertEqual(self.logistics.package_lines(first)[0]["quantity"], 2)
+        self.assertEqual(self.logistics.replenishment_lines(order)[0]["allocated_quantity"], 3)
+        with self.assertRaisesRegex(Exception, "supera la cantidad solicitada"):
+            self.logistics.add_package_line(first, line_id, 2)
+        self.assertEqual(self.logistics.package_lines(first)[0]["quantity"], 2)
+        self.assertEqual(self.logistics.replenishment_lines(order)[0]["allocated_quantity"], 3)
+        self.logistics.add_package_line(first, line_id, 1)
+        self.assertEqual(self.logistics.package_lines(first)[0]["quantity"], 3)
+        self.assertEqual(self.logistics.replenishment_lines(order)[0]["allocated_quantity"], 4)
+
     def test_received_unverified_stock_cannot_be_sold_or_partially_mutate(self):
         _, (package,) = self.shipment([3], "R-PEND")
         self.logistics.receive_package(package, True)

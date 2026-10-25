@@ -77,6 +77,38 @@ class SalesServiceTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.service.refund_sale(sid,[RefundLineInput(999,1,"VENDIBLE")],"EFECTIVO")
         self.assertEqual(self.counts(),before)
 
+    def test_refund_history_reads_sqlite_details_and_filters(self):
+        first_sale=self.service.register_sale(self.local,[SaleLineInput(self.product,3)],
+            [PaymentInput("EFECTIVO",3750)],receipt_number="HIST-UNO")
+        second_sale=self.service.register_sale(self.local,[SaleLineInput(self.product,1)],
+            [PaymentInput("DEBITO",1250)],receipt_number="HIST-DOS")
+        first_line=self.service.sale_lines(first_sale)[0]["id"]
+        second_line=self.service.sale_lines(second_sale)[0]["id"]
+        first_refund=self.service.refund_sale(first_sale,[RefundLineInput(first_line,1,"VENDIBLE"),
+            RefundLineInput(first_line,1,"DANADO")],"TRANSFERENCIA","Cambio de producto")
+        second_refund=self.service.refund_sale(second_sale,[RefundLineInput(second_line,1,"DANADO")],
+            "EFECTIVO","Producto roto")
+        with connect(self.db_path) as db:
+            db.execute("UPDATE refunds SET occurred_at=? WHERE id=?",("2026-05-10 12:00:00",first_refund))
+            db.execute("UPDATE refunds SET occurred_at=? WHERE id=?",("2026-05-11 12:00:00",second_refund))
+        fresh_service=SalesService(self.db_path)
+        history=fresh_service.refund_history()
+        self.assertEqual([row["id"] for row in history],[second_refund,first_refund])
+        self.assertEqual((history[1]["receipt_number"],history[1]["location"],
+                          history[1]["total_cents"],history[1]["refund_method"],history[1]["reason"]),
+                         ("HIST-UNO","Local",2500,"TRANSFERENCIA","Cambio de producto"))
+        details=fresh_service.refund_details(first_refund)
+        self.assertEqual([(row["product_name"],row["quantity"],row["condition"])
+                          for row in details],[("Producto",1,"VENDIBLE"),("Producto",1,"DANADO")])
+        self.assertEqual([row["id"] for row in fresh_service.refund_history("2026-05-10","2026-05-10")],
+                         [first_refund])
+        self.assertEqual([row["id"] for row in fresh_service.refund_history(sale_query="hist-dos")],
+                         [second_refund])
+        self.assertEqual([row["id"] for row in fresh_service.refund_history(sale_query=str(first_sale))],
+                         [first_refund])
+        self.assertEqual(fresh_service.refund_history("2026-05-12","2026-05-13"),[])
+        with self.assertRaises(ValueError): fresh_service.refund_history("2026-05-12","2026-05-10")
+
     def test_sale_rolls_back_if_receipt_creation_fails(self):
         def fail(_db, _sale_id): raise RuntimeError("fallo simulado al emitir comprobante")
         with self.assertRaisesRegex(RuntimeError,"simulado"):

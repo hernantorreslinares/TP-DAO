@@ -50,4 +50,8 @@ def initialize_database(database_path: str | Path | None = None) -> Path:
                     "ALTER TABLE delivery_notes ADD COLUMN status TEXT NOT NULL DEFAULT 'Preparado'"
                 )
         connection.executescript((PACKAGE_DIR / "schema.sql").read_text(encoding="utf-8"))
+        # Completa los saldos de bases creadas antes de los triggers de embalaje.
+        connection.execute("""UPDATE replenishment_lines
+            SET allocated_quantity = COALESCE((SELECT SUM(quantity) FROM package_lines
+                WHERE replenishment_line_id = replenishment_lines.id), 0)""")
     return path

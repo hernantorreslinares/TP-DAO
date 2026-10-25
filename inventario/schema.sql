@@ -133,6 +133,35 @@ WHEN COALESCE((SELECT SUM(pl.quantity) FROM package_lines pl
 BEGIN
     SELECT RAISE(ABORT, 'El embalaje total supera la cantidad solicitada');
 END;
+-- El saldo embalado de la línea refleja el contenido de todos sus bultos.
+CREATE TRIGGER IF NOT EXISTS package_line_allocation_insert
+AFTER INSERT ON package_lines
+BEGIN
+    UPDATE replenishment_lines
+    SET allocated_quantity = COALESCE((SELECT SUM(quantity) FROM package_lines
+                                       WHERE replenishment_line_id = NEW.replenishment_line_id), 0)
+    WHERE id = NEW.replenishment_line_id;
+END;
+CREATE TRIGGER IF NOT EXISTS package_line_allocation_update
+AFTER UPDATE OF replenishment_line_id, quantity ON package_lines
+BEGIN
+    UPDATE replenishment_lines
+    SET allocated_quantity = COALESCE((SELECT SUM(quantity) FROM package_lines
+                                       WHERE replenishment_line_id = OLD.replenishment_line_id), 0)
+    WHERE id = OLD.replenishment_line_id;
+    UPDATE replenishment_lines
+    SET allocated_quantity = COALESCE((SELECT SUM(quantity) FROM package_lines
+                                       WHERE replenishment_line_id = NEW.replenishment_line_id), 0)
+    WHERE id = NEW.replenishment_line_id;
+END;
+CREATE TRIGGER IF NOT EXISTS package_line_allocation_delete
+AFTER DELETE ON package_lines
+BEGIN
+    UPDATE replenishment_lines
+    SET allocated_quantity = COALESCE((SELECT SUM(quantity) FROM package_lines
+                                       WHERE replenishment_line_id = OLD.replenishment_line_id), 0)
+    WHERE id = OLD.replenishment_line_id;
+END;
 CREATE TABLE IF NOT EXISTS package_status_history (
     id INTEGER PRIMARY KEY,
     package_id INTEGER NOT NULL REFERENCES packages(id) ON DELETE RESTRICT,
@@ -212,7 +241,11 @@ BEFORE DELETE ON package_status_history BEGIN
     SELECT RAISE(ABORT, 'El historial de estados es inmutable');
 END;
 
-CREATE TRIGGER IF NOT EXISTS package_status_step_guard
+-- Reemplazar reglas de versiones anteriores que controlaban el precinto
+-- en el remito en lugar de hacerlo por bulto.
+DROP TRIGGER IF EXISTS package_status_step_guard;
+DROP TRIGGER IF EXISTS package_verification_guard;
+CREATE TRIGGER package_status_step_guard
 BEFORE UPDATE OF status ON packages
 WHEN NOT (
     (OLD.status = 'Preparado' AND NEW.status = 'Precintado') OR
@@ -224,7 +257,7 @@ BEGIN
     SELECT RAISE(ABORT, 'Transición de estado de bulto inválida');
 END;
 
-CREATE TRIGGER IF NOT EXISTS package_verification_guard
+CREATE TRIGGER package_verification_guard
 BEFORE UPDATE OF status ON packages
 WHEN (NEW.status = 'Verificado' AND (
     NEW.seal_check IS NOT 'INTACTO'

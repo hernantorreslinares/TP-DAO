@@ -134,7 +134,11 @@ class InventoryService:
 
     def add_package_line(self, package_id: int, replenishment_line_id: int, quantity: int) -> None:
         if quantity <= 0: raise ValueError("Cantidad debe ser positiva")
-        with self._db() as db: db.execute("INSERT INTO package_lines(package_id,replenishment_line_id,quantity) VALUES (?,?,?)",(package_id,replenishment_line_id,quantity))
+        with self._db() as db:
+            db.execute("""INSERT INTO package_lines(package_id,replenishment_line_id,quantity)
+                VALUES (?,?,?) ON CONFLICT(package_id,replenishment_line_id)
+                DO UPDATE SET quantity=package_lines.quantity+excluded.quantity""",
+                (package_id,replenishment_line_id,quantity))
 
     def _transition(self, db, package_id: int, target: PackageStatus, actor: str, note: str = ""):
         row=db.execute("SELECT status,delivery_note_id FROM packages WHERE id=?",(package_id,)).fetchone()

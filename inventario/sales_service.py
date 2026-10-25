@@ -1,7 +1,9 @@
 """Servicios transaccionales para ventas, cobros, comprobantes y devoluciones."""
 
 from dataclasses import asdict
+from datetime import date
 from uuid import uuid4
+from .dao import SalesDAO
 from .database import connect
 
 VALID_METHODS = {"EFECTIVO", "DEBITO", "CREDITO", "TRANSFERENCIA", "OTRO"}
@@ -99,3 +101,20 @@ class SalesService:
     def sale_lines(self, sale_id: int):
         with self._db() as db:
             return list(db.execute("SELECT sl.*,p.code,p.name FROM sale_lines sl JOIN products p ON p.id=sl.product_id WHERE sl.sale_id=? ORDER BY sl.id",(sale_id,)))
+
+    def refund_history(self, start_date: str | None = None, end_date: str | None = None,
+                       sale_query: str = ""):
+        for value in (start_date, end_date):
+            if value:
+                try:
+                    date.fromisoformat(value)
+                except ValueError as exc:
+                    raise ValueError("Las fechas deben tener formato AAAA-MM-DD") from exc
+        if start_date and end_date and start_date > end_date:
+            raise ValueError("La fecha inicial no puede ser posterior a la final")
+        with self._db() as db:
+            return SalesDAO(db).refund_history(start_date, end_date, sale_query.strip())
+
+    def refund_details(self, refund_id: int):
+        with self._db() as db:
+            return SalesDAO(db).refund_details(refund_id)

@@ -18,22 +18,36 @@ python main.py
 
 El comando crea o actualiza `data/inventario.sqlite3` y abre una ventana local Flet. No se usa navegador, Flask, inicio de sesión ni servidor remoto. El archivo local de datos está ignorado por Git. Ejecutá el comando desde `appVentas/` en una computadora con entorno gráfico.
 
+Si modificás el código mientras la app está abierta con `python main.py`, cerrá la ventana y ejecutá el comando otra vez: esa forma de inicio no recarga automáticamente los cambios. Las operaciones ya guardadas en SQLite permanecen.
+
+## Datos de muestra
+
+Para cargar ejemplos en la base local antes de abrir la app:
+
+```powershell
+python seed_demo.py
+python main.py
+```
+
+La carga agrega 2 locales, 3 categorías, 3 proveedores, 6 productos, 5 remitos con 7 bultos, 2 ventas y 1 devolución. Hay stock verificado, mercadería pendiente, un bulto rechazado y estados logísticos intermedios. Los productos usan códigos como `CAF-250` y `ARR-1000`; los remitos y comprobantes usan `REM-` y `COMP-`. Si ya existían datos de muestra con el prefijo anterior, el script renombra sus identificadores dentro de una transacción y conserva sus ventas, movimientos y relaciones. También puede ejecutarse nuevamente sin duplicar los ejemplos. Si la app ya estaba abierta, cerrala y volvé a abrirla para ver los nuevos nombres.
+
 ## Uso de la interfaz
 
 1. Usá la navegación lateral. **Resumen** muestra unidades disponibles, pendientes, alertas de mínimo y bultos recibidos por verificar.
-2. En **Locales y CD**, **Categorías**, **Proveedores** y **Productos**, cargá y modificá el catálogo. Debe haber un único CD. Los precios y costos se ingresan en centavos enteros; los proveedores de un producto se indican mediante IDs separados por coma.
+2. En **Locales y CD**, **Categorías**, **Proveedores** y **Productos**, cargá y modificá el catálogo. Debe haber un único CD. Los precios y costos se ingresan en centavos enteros; los proveedores de un producto se indican mediante IDs separados por coma. En **Productos**, lo que escribas en el formulario queda como borrador al cambiar de pantalla y volver mientras la app siga abierta. **Guardar** registra el producto y **Nuevo** descarta el borrador.
 3. En **Existencias**, filtrá por local y producto. **Disponible** es vendible; **pendiente** corresponde a bultos recibidos sin verificar. La consulta también muestra saldos en cero y alertas de mínimo.
-4. En **Reposiciones**, agregá varios productos y creá la orden dirigida a un local. En **Remitos**, vinculá un número a la reposición. En **Bultos**, creá el bulto, seleccioná su fila y agregá contenido de la misma reposición. Luego precintá, despachá, recibí y verificá o rechazá según el control del precinto. El rechazo por precinto violado pide confirmación. La pantalla muestra estados, contenido e historial.
-5. En **Ventas**, agregá uno o varios productos y pagos cuya suma coincida con el total; al confirmar se muestra el número de comprobante. La tabla permite seleccionar una venta y ver sus detalles. En **Devoluciones**, elegí esa venta, cargá los renglones y cantidades y marcá cada producto como vendible o dañado. Los dañados no vuelven al disponible.
-6. En **Reportes**, elegí uno de los cuatro reportes. Las fechas usan `AAAA-MM-DD` y son inclusivas. Aplicá local y, en ingresos, medio de pago. Consultá antes de exportar a CSV o PDF.
+4. En **Reposiciones**, elegí local, producto y cantidad, pulsá **Agregar producto** para cada renglón y después **Crear reposición**. La orden creada aparece en la lista con su ID y contenido; **Continuar: crear remito** abre Remitos con esa orden seleccionada. Allí asigná un número de remito. En **Bultos**, creá el bulto, seleccioná su fila y agregá contenido de la misma reposición. El selector conserva la línea elegida tras cargar contenido y la tabla **Avance de la reposición** muestra solicitado, embalado entre todos los bultos y restante. Podés agregar otra cantidad del mismo producto al mismo bulto mientras no supere lo solicitado. Luego precintá, despachá, recibí y verificá o rechazá según el control del precinto. El rechazo por precinto violado pide confirmación. La pantalla muestra estados, contenido e historial.
+5. En **Ventas**, elegí un local: el selector muestra solo los productos que tienen stock disponible y verificado allí, junto con cantidad y precio. Agregá uno o varios productos y después los pagos. La pantalla muestra el total, lo pagado y la diferencia; esta debe ser cero para registrar la venta. Ingresá los pagos en **centavos** (`5500` equivale a `$55,00`). Podés quitar renglones o pagos cargados por error. Al confirmar se muestra el número de comprobante. La tabla permite seleccionar una venta y ver sus detalles. En **Devoluciones**, elegí esa venta, cargá los renglones y cantidades y marcá cada producto como vendible o dañado. Los dañados no vuelven al disponible. Debajo del formulario, **Historial de devoluciones** muestra fecha, comprobante, venta, local, reintegro y medio. Filtrá con fechas inclusivas `AAAA-MM-DD` o con parte del comprobante o el ID exacto de la venta; pulsá **Buscar**. **Ver detalle** muestra productos, cantidades, condición y motivo. **Limpiar filtros** vuelve a mostrar todo el historial. Los importes del historial se muestran en pesos.
+6. En **Reportes**, elegí uno de los cuatro reportes. Las fechas usan `AAAA-MM-DD` y son inclusivas. Aplicá local y, en ingresos, medio de pago. Consultá antes de exportar a CSV o PDF. Los títulos de columnas, los medios de pago y los encabezados exportados aparecen en español; los importes del reporte se expresan en centavos.
 
-Las validaciones se muestran en diálogos. Cada operación de negocio conserva además las validaciones y transacciones de los servicios. La interfaz no ejecuta SQL.
+Las confirmaciones y validaciones aparecen en una franja de texto dentro de la pantalla, sin tapar el formulario; el rechazo logístico usa una confirmación explícita. Cada operación de negocio conserva además las validaciones y transacciones de los servicios. La interfaz no ejecuta SQL.
 
 La interfaz usa una presentación clara orientada a operaciones: un resumen superior muestra unidades disponibles, pendientes, alertas de stock mínimo y bultos recibidos que esperan verificación. En existencias se ven el mínimo y la alerta de cada producto; las filas logísticas distinguen preparación, recepción pendiente, verificación y rechazo con colores y texto. Las tablas admiten desplazamiento horizontal para conservar legibles todas las columnas.
 
 ## Estructura
 
 - `main.py`: entrada que prepara la base local y abre Flet.
+- `seed_demo.py`: carga repetible de datos de muestra mediante los servicios.
 - `inventario/ui_flet.py`: navegación, formularios y tablas Flet conectados a servicios.
 - `inventario/domain.py`: tipos del dominio y estados de bulto (State).
 - `inventario/database.py`: conexiones e inicialización SQLite.

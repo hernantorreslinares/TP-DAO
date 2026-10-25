@@ -8,6 +8,40 @@ from .database import connect
 from .report_dao import ReportDAO
 
 
+# Nombres para mostrar y exportar; las claves internas de los cálculos no cambian.
+REPORT_FIELD_LABELS = {
+    "date": "Fecha", "location_id": "ID de local", "location": "Local",
+    "method": "Medio de pago", "collections_cents": "Cobros (centavos)",
+    "refunds_cents": "Reintegros (centavos)", "net_cents": "Neto (centavos)",
+    "product_id": "ID de producto", "code": "Código", "name": "Producto",
+    "sold_quantity": "Unidades vendidas", "returned_quantity": "Unidades devueltas",
+    "net_quantity": "Unidades netas", "gross_sales_cents": "Ventas brutas (centavos)",
+    "estimated_margin_cents": "Margen estimado (centavos)",
+    "product": "Producto", "available_quantity": "Disponible verificado",
+    "pending_quantity": "Pendiente de verificación", "minimum_stock": "Mínimo",
+    "at_minimum": "En stock mínimo", "delivery_note": "Remito", "package": "Bulto",
+    "received_date": "Fecha de recepción", "rejected_quantity": "Cantidad rechazada",
+    "recorded_merma_quantity": "Merma registrada",
+}
+
+PAYMENT_METHOD_LABELS = {
+    "EFECTIVO": "Efectivo", "DEBITO": "Débito", "CREDITO": "Crédito",
+    "TRANSFERENCIA": "Transferencia", "OTRO": "Otro",
+}
+
+
+def report_field_label(key: str) -> str:
+    return REPORT_FIELD_LABELS.get(key, key)
+
+
+def report_display_value(key: str, value):
+    if key == "method":
+        return PAYMENT_METHOD_LABELS.get(value, value)
+    if key == "at_minimum":
+        return "Sí" if value else "No"
+    return value
+
+
 class ReportService:
     def __init__(self, database_path=None): self.database_path=database_path
 
@@ -42,8 +76,11 @@ class CSVExportStrategy(ExportStrategy):
         destination.parent.mkdir(parents=True,exist_ok=True)
         fields=list(rows[0].keys()) if rows else []
         with destination.open("w",encoding="utf-8-sig",newline="") as handle:
-            writer=csv.DictWriter(handle,fieldnames=fields,extrasaction="ignore")
-            if fields: writer.writeheader(); writer.writerows(rows)
+            writer=csv.writer(handle)
+            if fields:
+                writer.writerow([report_field_label(field) for field in fields])
+                writer.writerows([report_display_value(field,row.get(field)) for field in fields]
+                                 for row in rows)
 
 
 class PDFExportStrategy(ExportStrategy):
@@ -57,7 +94,9 @@ class PDFExportStrategy(ExportStrategy):
             raise RuntimeError("Exportación PDF requiere ReportLab: pip install reportlab") from exc
         destination.parent.mkdir(parents=True,exist_ok=True)
         fields=list(rows[0].keys()) if rows else []
-        data=[fields] + [[str(row.get(key,"")) for key in fields] for row in rows]
+        data=[[report_field_label(field) for field in fields]] + [
+            [str(report_display_value(field,row.get(field,""))) for field in fields]
+            for row in rows]
         doc=SimpleDocTemplate(str(destination),pagesize=landscape(A4))
         table=Table(data,repeatRows=1)
         table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#23415a")),("TEXTCOLOR",(0,0),(-1,0),colors.white),
