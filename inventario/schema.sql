@@ -1,0 +1,302 @@
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS locations (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    location_type TEXT NOT NULL CHECK (location_type IN ('CD', 'LOCAL')),
+    description TEXT NOT NULL DEFAULT '',
+    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_distribution_center
+    ON locations(location_type) WHERE location_type = 'CD';
+
+CREATE TABLE IF NOT EXISTS categories (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS suppliers (
+    id INTEGER PRIMARY KEY,
+    tax_id TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    contact TEXT NOT NULL DEFAULT '',
+    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+);
+
+CREATE TABLE IF NOT EXISTS products (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    category_id INTEGER NOT NULL REFERENCES categories(id),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    reference_cost_cents INTEGER NOT NULL CHECK (reference_cost_cents >= 0),
+    minimum_stock INTEGER NOT NULL DEFAULT 0 CHECK (minimum_stock >= 0),
+    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+);
+CREATE TABLE IF NOT EXISTS product_suppliers (
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    supplier_id INTEGER NOT NULL REFERENCES suppliers(id),
+    PRIMARY KEY (product_id, supplier_id)
+);
+
+CREATE TABLE IF NOT EXISTS inventory_balances (
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    location_id INTEGER NOT NULL REFERENCES locations(id),
+    available_quantity INTEGER NOT NULL DEFAULT 0 CHECK (available_quantity >= 0),
+    pending_quantity INTEGER NOT NULL DEFAULT 0 CHECK (pending_quantity >= 0),
+    PRIMARY KEY (product_id, location_id)
+);
+CREATE TABLE IF NOT EXISTS inventory_movements (
+    id INTEGER PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    location_id INTEGER NOT NULL REFERENCES locations(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    condition TEXT NOT NULL CHECK (condition IN ('DISPONIBLE', 'PENDIENTE', 'MERMA')),
+    operation_type TEXT NOT NULL,
+    operation_id INTEGER NOT NULL,
+    occurred_at TEXT NOT NULL DEFAULT (datetime('now')),
+    note TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS movements_by_product_location
+    ON inventory_movements(product_id, location_id, occurred_at);
+
+CREATE TABLE IF NOT EXISTS replenishments (
+    id INTEGER PRIMARY KEY,
+    origin_location_id INTEGER NOT NULL REFERENCES locations(id),
+    destination_location_id INTEGER NOT NULL REFERENCES locations(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    status TEXT NOT NULL DEFAULT 'BORRADOR'
+        CHECK (status IN ('BORRADOR', 'PREPARANDO', 'DESPACHADA', 'CERRADA', 'CANCELADA')),
+    CHECK (origin_location_id <> destination_location_id)
+);
+CREATE TABLE IF NOT EXISTS replenishment_lines (
+    id INTEGER PRIMARY KEY,
+    replenishment_id INTEGER NOT NULL REFERENCES replenishments(id) ON DELETE RESTRICT,
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    requested_quantity INTEGER NOT NULL CHECK (requested_quantity > 0),
+    allocated_quantity INTEGER NOT NULL DEFAULT 0 CHECK (
+        allocated_quantity >= 0 AND allocated_quantity <= requested_quantity
+    ),
+    UNIQUE (replenishment_id, product_id)
+);
+
+CREATE TABLE IF NOT EXISTS delivery_notes (
+    id INTEGER PRIMARY KEY,
+    number TEXT NOT NULL UNIQUE,
+    replenishment_id INTEGER NOT NULL REFERENCES replenishments(id),
+    origin_location_id INTEGER NOT NULL REFERENCES locations(id),
+    destination_location_id INTEGER NOT NULL REFERENCES locations(id),
+    status TEXT NOT NULL DEFAULT 'Preparado'
+        CHECK (status IN ('Preparado', 'Precintado', 'En tránsito', 'Recibido', 'Verificado', 'Parcialmente rechazado', 'Rechazado')),
+    dispatched_at TEXT,
+    received_at TEXT
+);
+CREATE TABLE IF NOT EXISTS packages (
+    id INTEGER PRIMARY KEY,
+    delivery_note_id INTEGER NOT NULL REFERENCES delivery_notes(id),
+    identifier TEXT NOT NULL UNIQUE,
+    seal_code TEXT UNIQUE,
+    status TEXT NOT NULL DEFAULT 'Preparado'
+        CHECK (status IN ('Preparado', 'Precintado', 'En tránsito', 'Recibido', 'Verificado', 'Rechazado')),
+    seal_check TEXT CHECK (seal_check IN ('INTACTO', 'VIOLADO')),
+    prepared_at TEXT NOT NULL DEFAULT (datetime('now')),
+    sealed_at TEXT,
+    dispatched_at TEXT,
+    received_at TEXT,
+    transition_actor TEXT NOT NULL DEFAULT 'Operador local',
+    transition_note TEXT NOT NULL DEFAULT '',
+    CHECK ((status = 'Preparado') OR seal_code IS NOT NULL),
+    CHECK ((status NOT IN ('Recibido', 'Verificado', 'Rechazado')) OR seal_check IS NOT NULL),
+    CHECK (status <> 'Verificado' OR seal_check = 'INTACTO'),
+    CHECK (status <> 'Rechazado' OR seal_check = 'VIOLADO')
+);
+CREATE TABLE IF NOT EXISTS package_lines (
+    id INTEGER PRIMARY KEY,
+    package_id INTEGER NOT NULL REFERENCES packages(id) ON DELETE RESTRICT,
+    replenishment_line_id INTEGER NOT NULL REFERENCES replenishment_lines(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    UNIQUE (package_id, replenishment_line_id)
+);
+CREATE TRIGGER IF NOT EXISTS package_line_total_insert_guard
+BEFORE INSERT ON package_lines
+WHEN COALESCE((SELECT SUM(pl.quantity) FROM package_lines pl
+               WHERE pl.replenishment_line_id = NEW.replenishment_line_id), 0) + NEW.quantity >
+     (SELECT requested_quantity FROM replenishment_lines WHERE id = NEW.replenishment_line_id)
+BEGIN
+    SELECT RAISE(ABORT, 'El embalaje total supera la cantidad solicitada');
+END;
+CREATE TRIGGER IF NOT EXISTS package_line_total_update_guard
+BEFORE UPDATE OF package_id, replenishment_line_id, quantity ON package_lines
+WHEN COALESCE((SELECT SUM(pl.quantity) FROM package_lines pl
+               WHERE pl.replenishment_line_id = NEW.replenishment_line_id AND pl.id <> OLD.id), 0) + NEW.quantity >
+     (SELECT requested_quantity FROM replenishment_lines WHERE id = NEW.replenishment_line_id)
+BEGIN
+    SELECT RAISE(ABORT, 'El embalaje total supera la cantidad solicitada');
+END;
+CREATE TABLE IF NOT EXISTS package_status_history (
+    id INTEGER PRIMARY KEY,
+    package_id INTEGER NOT NULL REFERENCES packages(id) ON DELETE RESTRICT,
+    status TEXT NOT NULL CHECK (status IN ('Preparado', 'Precintado', 'En tránsito', 'Recibido', 'Verificado', 'Rechazado')),
+    occurred_at TEXT NOT NULL DEFAULT (datetime('now')),
+    actor TEXT NOT NULL DEFAULT 'Operador local',
+    note TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS sales (
+    id INTEGER PRIMARY KEY,
+    location_id INTEGER NOT NULL REFERENCES locations(id),
+    occurred_at TEXT NOT NULL DEFAULT (datetime('now')),
+    status TEXT NOT NULL DEFAULT 'CONFIRMADA' CHECK (status = 'CONFIRMADA'),
+    total_cents INTEGER NOT NULL CHECK (total_cents > 0)
+);
+CREATE TABLE IF NOT EXISTS sale_lines (
+    id INTEGER PRIMARY KEY,
+    sale_id INTEGER NOT NULL REFERENCES sales(id) ON DELETE RESTRICT,
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents >= 0),
+    unit_cost_cents INTEGER NOT NULL CHECK (unit_cost_cents >= 0),
+    UNIQUE (sale_id, product_id)
+);
+CREATE TABLE IF NOT EXISTS receipts (
+    id INTEGER PRIMARY KEY,
+    sale_id INTEGER NOT NULL UNIQUE REFERENCES sales(id) ON DELETE RESTRICT,
+    number TEXT NOT NULL UNIQUE,
+    issued_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS payments (
+    id INTEGER PRIMARY KEY,
+    sale_id INTEGER NOT NULL REFERENCES sales(id) ON DELETE RESTRICT,
+    method TEXT NOT NULL CHECK (method IN ('EFECTIVO','DEBITO','CREDITO','TRANSFERENCIA','OTRO')),
+    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    paid_at TEXT NOT NULL DEFAULT (datetime('now')),
+    reference TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS cash_movements (
+    id INTEGER PRIMARY KEY,
+    location_id INTEGER NOT NULL REFERENCES locations(id),
+    movement_type TEXT NOT NULL CHECK (movement_type IN ('COBRO','REINTEGRO')),
+    method TEXT NOT NULL CHECK (method IN ('EFECTIVO','DEBITO','CREDITO','TRANSFERENCIA','OTRO')),
+    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    occurred_at TEXT NOT NULL DEFAULT (datetime('now')),
+    sale_id INTEGER REFERENCES sales(id),
+    refund_id INTEGER,
+    CHECK ((sale_id IS NOT NULL) <> (refund_id IS NOT NULL))
+);
+CREATE TABLE IF NOT EXISTS refunds (
+    id INTEGER PRIMARY KEY,
+    sale_id INTEGER NOT NULL REFERENCES sales(id) ON DELETE RESTRICT,
+    occurred_at TEXT NOT NULL DEFAULT (datetime('now')),
+    reason TEXT NOT NULL DEFAULT '',
+    total_cents INTEGER NOT NULL CHECK (total_cents > 0)
+);
+CREATE TABLE IF NOT EXISTS refund_lines (
+    id INTEGER PRIMARY KEY,
+    refund_id INTEGER NOT NULL REFERENCES refunds(id) ON DELETE RESTRICT,
+    sale_line_id INTEGER NOT NULL REFERENCES sale_lines(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    condition TEXT NOT NULL CHECK (condition IN ('VENDIBLE','DANADO'))
+);
+CREATE INDEX IF NOT EXISTS sales_by_location_date ON sales(location_id, occurred_at);
+CREATE INDEX IF NOT EXISTS cash_by_date_location ON cash_movements(occurred_at, location_id, method);
+CREATE INDEX IF NOT EXISTS package_history_timeline
+    ON package_status_history(package_id, occurred_at, id);
+
+CREATE TRIGGER IF NOT EXISTS package_history_no_update
+BEFORE UPDATE ON package_status_history BEGIN
+    SELECT RAISE(ABORT, 'El historial de estados es inmutable');
+END;
+CREATE TRIGGER IF NOT EXISTS package_history_no_delete
+BEFORE DELETE ON package_status_history BEGIN
+    SELECT RAISE(ABORT, 'El historial de estados es inmutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS package_status_step_guard
+BEFORE UPDATE OF status ON packages
+WHEN NOT (
+    (OLD.status = 'Preparado' AND NEW.status = 'Precintado') OR
+    (OLD.status = 'Precintado' AND NEW.status = 'En tránsito') OR
+    (OLD.status = 'En tránsito' AND NEW.status = 'Recibido') OR
+    (OLD.status = 'Recibido' AND NEW.status IN ('Verificado', 'Rechazado'))
+)
+BEGIN
+    SELECT RAISE(ABORT, 'Transición de estado de bulto inválida');
+END;
+
+CREATE TRIGGER IF NOT EXISTS package_verification_guard
+BEFORE UPDATE OF status ON packages
+WHEN (NEW.status = 'Verificado' AND (
+    NEW.seal_check IS NOT 'INTACTO'
+)) OR (NEW.status = 'Rechazado' AND (
+    NEW.seal_check IS NOT 'VIOLADO'
+))
+BEGIN
+    SELECT RAISE(ABORT, 'El resultado debe coincidir con el control del precinto');
+END;
+
+CREATE TRIGGER IF NOT EXISTS package_initial_history
+AFTER INSERT ON packages
+BEGIN
+    INSERT INTO package_status_history(package_id, status, occurred_at)
+    VALUES (NEW.id, NEW.status, NEW.prepared_at);
+END;
+
+CREATE TRIGGER IF NOT EXISTS package_state_history_insert
+AFTER UPDATE OF status ON packages
+WHEN OLD.status <> NEW.status
+BEGIN
+    INSERT INTO package_status_history(package_id, status, actor, note)
+    VALUES (NEW.id, NEW.status, NEW.transition_actor, NEW.transition_note);
+END;
+
+-- El remito refleja el avance global, pero no decide qué cantidades se habilitan.
+-- Verificado solo cuando todos sus bultos están verificados; resultados mixtos
+-- se expresan como Parcialmente rechazado una vez recibidos todos los bultos.
+DROP TRIGGER IF EXISTS delivery_note_status_refresh;
+DROP TRIGGER IF EXISTS delivery_note_status_refresh_on_package_insert;
+CREATE TRIGGER IF NOT EXISTS delivery_note_status_refresh
+AFTER UPDATE OF status ON packages
+BEGIN
+    UPDATE delivery_notes
+    SET status = CASE
+        WHEN EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status = 'Preparado') THEN 'Preparado'
+        WHEN EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status = 'Precintado') THEN 'Precintado'
+        WHEN EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status = 'En tránsito') THEN 'En tránsito'
+        WHEN EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status = 'Recibido') THEN 'Recibido'
+        WHEN EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status = 'Rechazado')
+             AND NOT EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status NOT IN ('Verificado', 'Rechazado'))
+            THEN CASE WHEN EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status = 'Verificado')
+                      THEN 'Parcialmente rechazado' ELSE 'Rechazado' END
+        WHEN NOT EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status <> 'Verificado')
+            THEN 'Verificado'
+        WHEN NOT EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status NOT IN ('Verificado', 'Rechazado'))
+            THEN 'Rechazado'
+        ELSE status
+    END
+    WHERE id = NEW.delivery_note_id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS delivery_note_status_refresh_on_package_insert
+AFTER INSERT ON packages
+BEGIN
+    UPDATE delivery_notes
+    SET status = CASE
+        WHEN EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status = 'Preparado') THEN 'Preparado'
+        WHEN EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status = 'Precintado') THEN 'Precintado'
+        WHEN EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status = 'En tránsito') THEN 'En tránsito'
+        WHEN EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status = 'Recibido') THEN 'Recibido'
+        WHEN EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status = 'Verificado')
+             AND EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status = 'Rechazado') THEN 'Parcialmente rechazado'
+        WHEN EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status = 'Rechazado') THEN 'Rechazado'
+        WHEN EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id = NEW.delivery_note_id AND p.status = 'Verificado') THEN 'Verificado'
+        ELSE 'Preparado'
+    END
+    WHERE id = NEW.delivery_note_id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS delivery_note_initial_status
+AFTER INSERT ON delivery_notes
+BEGIN
+    UPDATE delivery_notes SET status = 'Preparado' WHERE id = NEW.id;
+END;
