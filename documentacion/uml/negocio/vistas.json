@@ -1,0 +1,64 @@
+[
+  {
+    "file": "01_catalogo_inventario",
+    "title": "Catálogo e inventario",
+    "color": "#e9f1ff",
+    "ids": [
+      "Sucursal",
+      "Categoria",
+      "Producto",
+      "Proveedor",
+      "SaldoInventario",
+      "MovimientoInventario"
+    ],
+    "notes": [
+      "Sucursal distingue Local y Centro de Distribución mediante su tipo. Cada saldo corresponde a un producto en una sucursal.",
+      "Producto y Proveedor tienen una relación directa muchos a muchos. La categoría agrupa los productos.",
+      "El saldo separa disponible y pendiente; los movimientos documentan las entradas, salidas y mermas."
+    ]
+  },
+  {
+    "file": "02_reposiciones_remitos_bultos",
+    "title": "Reposiciones, remitos y bultos",
+    "color": "#fff1df",
+    "ids": [
+      "Sucursal",
+      "Producto",
+      "Reposicion",
+      "DetalleReposicion",
+      "Remito",
+      "Bulto",
+      "ContenidoBulto",
+      "EventoEstadoBulto"
+    ],
+    "notes": [
+      "La sucursal de origen es el CD y la de destino es un local. Una reposición puede despacharse mediante varios remitos.",
+      "El contenido del bulto referencia el detalle solicitado. Se distribuyen cantidades sin superar lo solicitado y sólo se editan mientras el bulto está Preparado.",
+      "El remito tiene estado logístico y control documental. Las verificaciones del bulto y del remito son necesarias para habilitar existencias.",
+      "El historial del bulto es inmutable. Los documentos en preparación pueden estar vacíos; al confirmar o despachar se exige el contenido correspondiente."
+    ]
+  },
+  {
+    "file": "03_ventas_cobros_devoluciones",
+    "title": "Ventas, cobros y devoluciones",
+    "color": "#f2ebff",
+    "ids": [
+      "Sucursal",
+      "Producto",
+      "Venta",
+      "DetalleVenta",
+      "Pago",
+      "Comprobante",
+      "Devolucion",
+      "DetalleDevolucion",
+      "MovimientoCaja",
+      "MovimientoInventario"
+    ],
+    "notes": [
+      "La venta confirmada tiene uno o más detalles, uno o más pagos y un comprobante. La suma de los pagos coincide con el total.",
+      "La devolución pertenece a una venta y sus detalles referencian renglones vendidos. No puede superar la cantidad todavía devolvible ni el importe reintegrable.",
+      "Una devolución vendible vuelve a existencias; una dañada genera merma. Una venta genera salida de existencias.",
+      "MovimientoCaja proviene de una venta o de una devolución de forma excluyente. El reintegro queda relacionado con su devolución."
+    ]
+  }
+]

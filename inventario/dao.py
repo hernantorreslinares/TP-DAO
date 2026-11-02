@@ -15,10 +15,10 @@ class SalesDAO(BaseDAO):
         clauses = []
         params = []
         if start_date:
-            clauses.append("date(r.occurred_at) >= ?")
+            clauses.append("date(r.occurred_at, '-3 hours') >= ?")
             params.append(start_date)
         if end_date:
-            clauses.append("date(r.occurred_at) <= ?")
+            clauses.append("date(r.occurred_at, '-3 hours') <= ?")
             params.append(end_date)
         if sale_query:
             clauses.append("(CAST(s.id AS TEXT) = ? OR instr(lower(rc.number), lower(?)) > 0)")
@@ -79,7 +79,7 @@ class LocationDAO(BaseDAO):
 
 class CatalogDAO(BaseDAO):
     def list_categories(self) -> list[sqlite3.Row]:
-        return list(self.connection.execute("SELECT * FROM categories ORDER BY name"))
+        return list(self.connection.execute("SELECT * FROM categories ORDER BY id"))
 
     def create_category(self, name: str) -> int:
         cursor = self.connection.execute("INSERT INTO categories(name) VALUES (?)", (name,))
@@ -105,7 +105,7 @@ class CatalogDAO(BaseDAO):
 
     def list_products(self) -> list[sqlite3.Row]:
         return list(self.connection.execute("""SELECT p.*, c.name AS category_name
-            FROM products p JOIN categories c ON c.id=p.category_id ORDER BY p.name"""))
+            FROM products p JOIN categories c ON c.id=p.category_id ORDER BY p.id"""))
 
     def update_product(self, product_id: int, product: dict[str, Any], supplier_ids: tuple[int, ...] = ()) -> None:
         with self.connection:
@@ -120,10 +120,10 @@ class CatalogDAO(BaseDAO):
                                         [(product_id, sid) for sid in supplier_ids])
 
     def list_suppliers(self) -> list[sqlite3.Row]:
-        return list(self.connection.execute("SELECT * FROM suppliers ORDER BY name"))
+        return list(self.connection.execute("SELECT * FROM suppliers ORDER BY id"))
 
     def list_categories(self) -> list[sqlite3.Row]:
-        return list(self.connection.execute("SELECT * FROM categories ORDER BY name"))
+        return list(self.connection.execute("SELECT * FROM categories ORDER BY id"))
 
     def update_category(self, category_id: int, name: str) -> None:
         cursor = self.connection.execute("UPDATE categories SET name=? WHERE id=?", (name, category_id))

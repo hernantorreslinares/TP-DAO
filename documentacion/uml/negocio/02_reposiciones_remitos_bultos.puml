@@ -1,0 +1,88 @@
+@startuml
+title 02 / Reposiciones, remitos y bultos
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+class Sucursal {
++ nombre: Cadena
++ tipo: Local o CD
++ descripcion: Cadena
++ activa: Booleano
++ solicitarReposicion()
++ consultarExistencias()
++ registrarVenta()
+}
+class Producto {
++ codigo: Cadena
++ nombre: Cadena
++ precio: Importe
++ costoReferencia: Importe
++ stockMinimo: Entero
++ activo: Booleano
++ actualizarPrecio()
++ asociarProveedor()
++ activar()
++ desactivar()
+}
+class Reposicion {
++ fecha: FechaHora
++ estado: Cadena
++ agregarProducto()
++ crearRemito()
++ consultarFaltantes()
++ actualizarEstado()
+}
+class DetalleReposicion {
++ cantidadSolicitada: Entero
++ cantidadEmbalada: Entero
++ calcularRestante()
+}
+class Remito {
++ numero: Cadena
++ estadoLogistico: Cadena
++ estadoDocumental: Cadena
++ fechaDespacho: FechaHora
++ fechaRecepcion: FechaHora
++ fechaControlDocumental: FechaHora
++ crearBulto()
++ verificarDocumento()
++ consultarEstado()
+}
+class Bulto {
++ identificador: Cadena
++ codigoPrecinto: Cadena
++ estado: Cadena
++ resultadoControlPrecinto: Cadena
++ fechaPreparacion: FechaHora
++ fechaPrecintado: FechaHora
++ fechaDespacho: FechaHora
++ fechaRecepcion: FechaHora
++ agregarContenido()
++ precintar()
++ despachar()
++ recibir()
++ verificar()
++ rechazarPorPrecinto()
++ consultarHistorial()
+}
+class ContenidoBulto {
++ cantidad: Entero
+}
+class EventoEstadoBulto {
++ estado: Cadena
++ fecha: FechaHora
++ responsable: Cadena
++ observacion: Cadena
+}
+Sucursal "1" -- "0..*" Reposicion
+Sucursal "1" -- "0..*" Reposicion
+Reposicion "1" *-- "0..*" DetalleReposicion
+Producto "1" -- "0..*" DetalleReposicion
+Reposicion "1" -- "0..*" Remito
+Sucursal "1" -- "0..*" Remito
+Sucursal "1" -- "0..*" Remito
+Remito "1" *-- "0..*" Bulto
+Bulto "1" *-- "0..*" ContenidoBulto
+DetalleReposicion "1" -- "0..*" ContenidoBulto
+Bulto "1" *-- "1..*" EventoEstadoBulto
+@enduml

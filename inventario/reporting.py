@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 
 from .database import connect
+from .date_format import visible_date
 from .report_dao import ReportDAO
 
 
@@ -35,6 +36,8 @@ def report_field_label(key: str) -> str:
 
 
 def report_display_value(key: str, value):
+    if key in ("date", "received_date"):
+        return visible_date(value)
     if key == "method":
         return PAYMENT_METHOD_LABELS.get(value, value)
     if key == "at_minimum":

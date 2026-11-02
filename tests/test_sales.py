@@ -58,6 +58,21 @@ class SalesServiceTests(unittest.TestCase):
             self.service.register_sale(self.local,[SaleLineInput(self.product,6)],[PaymentInput("EFECTIVO",7500)])
         self.assertEqual(tuple(self.stock()),(5,0)); self.assertEqual(self.counts()["sales"],0)
 
+    def test_cash_change_is_not_kept_in_cash_or_payments(self):
+        sid=self.service.register_sale(self.local,[SaleLineInput(self.product,1)],[PaymentInput('EFECTIVO',2000)])
+        with connect(self.db_path) as db:
+            self.assertEqual(db.execute('SELECT SUM(amount_cents) FROM payments WHERE sale_id=?',(sid,)).fetchone()[0],1250)
+            self.assertEqual(db.execute('SELECT SUM(amount_cents) FROM cash_movements WHERE sale_id=?',(sid,)).fetchone()[0],1250)
+        self.assertEqual(tuple(self.stock()),(4,0))
+
+    def test_insufficient_cash_and_excess_electronic_do_not_mutate(self):
+        with self.assertRaisesRegex(ValueError,'Importe Insuficiente'):
+            self.service.register_sale(self.local,[SaleLineInput(self.product,1)],[PaymentInput('EFECTIVO',1000)])
+        with self.assertRaises(ValueError):
+            self.service.register_sale(self.local,[SaleLineInput(self.product,1)],[PaymentInput('DEBITO',2000)])
+        self.assertEqual(self.counts()['sales'],0)
+        self.assertEqual(tuple(self.stock()),(5,0))
+
     def test_valid_refund_restock_and_damaged_to_merma(self):
         sid=self.service.register_sale(self.local,[SaleLineInput(self.product,3)],[PaymentInput("CREDITO",3750)])
         with connect(self.db_path) as db: line=db.execute("SELECT id FROM sale_lines WHERE sale_id=?",(sid,)).fetchone()[0]

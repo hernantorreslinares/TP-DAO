@@ -1,0 +1,17 @@
+digraph UML {
+graph [rankdir=LR,bgcolor="white",pad="0.3",nodesep="0.55",ranksep="1.0",splines=polyline,fontname="Arial",outputorder=edgesfirst];
+node [shape=plain,fontname="Arial",fontsize=13];
+edge [fontname="Arial",fontsize=11,color="#64748b",arrowsize=0.85,labeldistance=1.8];
+"Sucursal" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#e9f1ff"><B>Sucursal</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ nombre: Cadena<BR ALIGN="LEFT"/>+ tipo: Local o CD<BR ALIGN="LEFT"/>+ descripcion: Cadena<BR ALIGN="LEFT"/>+ activa: Booleano<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT">+ solicitarReposicion()<BR ALIGN="LEFT"/>+ consultarExistencias()<BR ALIGN="LEFT"/>+ registrarVenta()<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"Categoria" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#e9f1ff"><B>Categoria</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ nombre: Cadena<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"Producto" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#e9f1ff"><B>Producto</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ codigo: Cadena<BR ALIGN="LEFT"/>+ nombre: Cadena<BR ALIGN="LEFT"/>+ precio: Importe<BR ALIGN="LEFT"/>+ costoReferencia: Importe<BR ALIGN="LEFT"/>+ stockMinimo: Entero<BR ALIGN="LEFT"/>+ activo: Booleano<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT">+ actualizarPrecio()<BR ALIGN="LEFT"/>+ asociarProveedor()<BR ALIGN="LEFT"/>+ activar()<BR ALIGN="LEFT"/>+ desactivar()<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"Proveedor" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#e9f1ff"><B>Proveedor</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ cuit: Cadena<BR ALIGN="LEFT"/>+ razonSocial: Cadena<BR ALIGN="LEFT"/>+ contacto: Cadena<BR ALIGN="LEFT"/>+ activo: Booleano<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"SaldoInventario" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#e9f1ff"><B>SaldoInventario</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ cantidadDisponible: Entero<BR ALIGN="LEFT"/>+ cantidadPendiente: Entero<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT">+ consultarDisponible()<BR ALIGN="LEFT"/>+ registrarRecepcion()<BR ALIGN="LEFT"/>+ habilitarExistencias()<BR ALIGN="LEFT"/>+ descontarVenta()<BR ALIGN="LEFT"/>+ reintegrarVendible()<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"MovimientoInventario" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#e9f1ff"><B>MovimientoInventario</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ fecha: FechaHora<BR ALIGN="LEFT"/>+ cantidad: Entero<BR ALIGN="LEFT"/>+ condicion: Cadena<BR ALIGN="LEFT"/>+ tipoOperacion: Cadena<BR ALIGN="LEFT"/>+ observacion: Cadena<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"Categoria" -> "Producto" [taillabel="1", headlabel="0..*", arrowhead="none"];
+"Producto" -> "SaldoInventario" [taillabel="1", headlabel="0..*", arrowhead="none"];
+"Sucursal" -> "SaldoInventario" [taillabel="1", headlabel="0..*", arrowhead="none"];
+"Producto" -> "MovimientoInventario" [taillabel="1", headlabel="0..*", arrowhead="none"];
+"Sucursal" -> "MovimientoInventario" [taillabel="1", headlabel="0..*", arrowhead="none"];
+"Producto" -> "Proveedor" [taillabel="0..*", headlabel="0..*", arrowhead="none"];
+}

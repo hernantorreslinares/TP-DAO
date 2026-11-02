@@ -1,0 +1,58 @@
+@startuml
+title 01 / Catálogo e inventario
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+class Sucursal {
++ nombre: Cadena
++ tipo: Local o CD
++ descripcion: Cadena
++ activa: Booleano
++ solicitarReposicion()
++ consultarExistencias()
++ registrarVenta()
+}
+class Categoria {
++ nombre: Cadena
+}
+class Producto {
++ codigo: Cadena
++ nombre: Cadena
++ precio: Importe
++ costoReferencia: Importe
++ stockMinimo: Entero
++ activo: Booleano
++ actualizarPrecio()
++ asociarProveedor()
++ activar()
++ desactivar()
+}
+class Proveedor {
++ cuit: Cadena
++ razonSocial: Cadena
++ contacto: Cadena
++ activo: Booleano
+}
+class SaldoInventario {
++ cantidadDisponible: Entero
++ cantidadPendiente: Entero
++ consultarDisponible()
++ registrarRecepcion()
++ habilitarExistencias()
++ descontarVenta()
++ reintegrarVendible()
+}
+class MovimientoInventario {
++ fecha: FechaHora
++ cantidad: Entero
++ condicion: Cadena
++ tipoOperacion: Cadena
++ observacion: Cadena
+}
+Categoria "1" -- "0..*" Producto
+Producto "1" -- "0..*" SaldoInventario
+Sucursal "1" -- "0..*" SaldoInventario
+Producto "1" -- "0..*" MovimientoInventario
+Sucursal "1" -- "0..*" MovimientoInventario
+Producto "0..*" -- "0..*" Proveedor
+@enduml

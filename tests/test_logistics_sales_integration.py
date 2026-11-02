@@ -37,8 +37,9 @@ class LogisticsSalesIntegrationTests(unittest.TestCase):
             package = self.logistics.create_package(note, f"{note_number}-B{index}")
             self.logistics.add_package_line(package, line_id, quantity)
             self.logistics.seal_package(package, f"S-{note_number}-{index}")
-            self.logistics.dispatch_package(package)
             packages.append(package)
+        for package in packages:
+            self.logistics.dispatch_package(package)
         return note, packages
 
     def balance(self):
@@ -56,10 +57,12 @@ class LogisticsSalesIntegrationTests(unittest.TestCase):
                                         [PaymentInput("EFECTIVO", quantity * 250)])
 
     def test_verified_package_stock_can_be_sold(self):
-        _, (package,) = self.shipment([3], "R-VER")
+        note, (package,) = self.shipment([3], "R-VER")
         self.logistics.receive_package(package, True)
         self.assertEqual(self.balance(), (0, 3))
         self.logistics.verify_package(package)
+        self.assertEqual(self.balance(), (3, 0))
+        self.logistics.verify_delivery_note(note)
         self.assertEqual(self.balance(), (3, 0))
         sale = self.try_sale(2)
         self.assertGreater(sale, 0)
@@ -107,6 +110,8 @@ class LogisticsSalesIntegrationTests(unittest.TestCase):
         self.logistics.receive_package(verified, True)
         self.logistics.verify_package(verified)
         self.logistics.receive_package(rejected, False)
+        self.assertEqual(self.balance(), (2, 0))
+        self.logistics.verify_delivery_note(note)
         with connect(self.db) as conn:
             self.assertEqual(conn.execute("SELECT status FROM delivery_notes WHERE id=?", (note,)).fetchone()[0], "Parcialmente rechazado")
         self.assertEqual(self.balance(), (2, 0))

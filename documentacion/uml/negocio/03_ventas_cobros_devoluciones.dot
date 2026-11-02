@@ -1,0 +1,30 @@
+digraph UML {
+graph [rankdir=LR,bgcolor="white",pad="0.3",nodesep="0.55",ranksep="1.0",splines=polyline,fontname="Arial",outputorder=edgesfirst];
+node [shape=plain,fontname="Arial",fontsize=13];
+edge [fontname="Arial",fontsize=11,color="#64748b",arrowsize=0.85,labeldistance=1.8];
+"Sucursal" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#f2ebff"><B>Sucursal</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ nombre: Cadena<BR ALIGN="LEFT"/>+ tipo: Local o CD<BR ALIGN="LEFT"/>+ descripcion: Cadena<BR ALIGN="LEFT"/>+ activa: Booleano<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT">+ solicitarReposicion()<BR ALIGN="LEFT"/>+ consultarExistencias()<BR ALIGN="LEFT"/>+ registrarVenta()<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"Producto" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#f2ebff"><B>Producto</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ codigo: Cadena<BR ALIGN="LEFT"/>+ nombre: Cadena<BR ALIGN="LEFT"/>+ precio: Importe<BR ALIGN="LEFT"/>+ costoReferencia: Importe<BR ALIGN="LEFT"/>+ stockMinimo: Entero<BR ALIGN="LEFT"/>+ activo: Booleano<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT">+ actualizarPrecio()<BR ALIGN="LEFT"/>+ asociarProveedor()<BR ALIGN="LEFT"/>+ activar()<BR ALIGN="LEFT"/>+ desactivar()<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"Venta" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#f2ebff"><B>Venta</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ fecha: FechaHora<BR ALIGN="LEFT"/>+ estado: Cadena<BR ALIGN="LEFT"/>+ total: Importe<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT">+ agregarProducto()<BR ALIGN="LEFT"/>+ calcularTotal()<BR ALIGN="LEFT"/>+ registrarPago()<BR ALIGN="LEFT"/>+ confirmar()<BR ALIGN="LEFT"/>+ emitirComprobante()<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"DetalleVenta" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#f2ebff"><B>DetalleVenta</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ cantidad: Entero<BR ALIGN="LEFT"/>+ precioUnitarioAplicado: Importe<BR ALIGN="LEFT"/>+ costoUnitarioAplicado: Importe<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT">+ calcularSubtotal()<BR ALIGN="LEFT"/>+ calcularCantidadDevolvible()<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"Pago" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#f2ebff"><B>Pago</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ medio: Cadena<BR ALIGN="LEFT"/>+ importe: Importe<BR ALIGN="LEFT"/>+ fecha: FechaHora<BR ALIGN="LEFT"/>+ referencia: Cadena<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"Comprobante" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#f2ebff"><B>Comprobante</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ numero: Cadena<BR ALIGN="LEFT"/>+ fechaEmision: FechaHora<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"Devolucion" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#f2ebff"><B>Devolucion</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ fecha: FechaHora<BR ALIGN="LEFT"/>+ motivo: Cadena<BR ALIGN="LEFT"/>+ importeReintegrado: Importe<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT">+ agregarDetalle()<BR ALIGN="LEFT"/>+ calcularReintegro()<BR ALIGN="LEFT"/>+ registrar()<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"DetalleDevolucion" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#f2ebff"><B>DetalleDevolucion</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ cantidad: Entero<BR ALIGN="LEFT"/>+ importe: Importe<BR ALIGN="LEFT"/>+ condicion: Vendible o Danado<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"MovimientoCaja" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#f2ebff"><B>MovimientoCaja</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ fecha: FechaHora<BR ALIGN="LEFT"/>+ tipo: Cobro o Reintegro<BR ALIGN="LEFT"/>+ medio: Cadena<BR ALIGN="LEFT"/>+ importe: Importe<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"MovimientoInventario" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#334155"><TR><TD BGCOLOR="#f2ebff"><B>MovimientoInventario</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ fecha: FechaHora<BR ALIGN="LEFT"/>+ cantidad: Entero<BR ALIGN="LEFT"/>+ condicion: Cadena<BR ALIGN="LEFT"/>+ tipoOperacion: Cadena<BR ALIGN="LEFT"/>+ observacion: Cadena<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+"Producto" -> "MovimientoInventario" [taillabel="1", headlabel="0..*", arrowhead="none"];
+"Sucursal" -> "MovimientoInventario" [taillabel="1", headlabel="0..*", arrowhead="none"];
+"Sucursal" -> "Venta" [taillabel="1", headlabel="0..*", arrowhead="none"];
+"Venta" -> "DetalleVenta" [taillabel="1", headlabel="1..*", arrowhead="none", dir="both", arrowtail="diamond"];
+"Producto" -> "DetalleVenta" [taillabel="1", headlabel="0..*", arrowhead="none"];
+"Venta" -> "Pago" [taillabel="1", headlabel="1..*", arrowhead="none", dir="both", arrowtail="diamond"];
+"Venta" -> "Comprobante" [taillabel="1", headlabel="1", arrowhead="none", dir="both", arrowtail="diamond"];
+"Venta" -> "Devolucion" [taillabel="1", headlabel="0..*", arrowhead="none"];
+"Devolucion" -> "DetalleDevolucion" [taillabel="1", headlabel="1..*", arrowhead="none", dir="both", arrowtail="diamond"];
+"DetalleVenta" -> "DetalleDevolucion" [taillabel="1", headlabel="0..*", arrowhead="none"];
+"Sucursal" -> "MovimientoCaja" [taillabel="1", headlabel="0..*", arrowhead="none"];
+"Venta" -> "MovimientoCaja" [taillabel="0..1", headlabel="0..*", arrowhead="none"];
+"Devolucion" -> "MovimientoCaja" [taillabel="0..1", headlabel="0..*", arrowhead="none"];
+"Venta" -> "MovimientoInventario" [taillabel="0..1", headlabel="0..*", arrowhead="vee", style="dashed"];
+"Devolucion" -> "MovimientoInventario" [taillabel="0..1", headlabel="0..*", arrowhead="vee", style="dashed"];
+}

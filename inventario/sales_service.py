@@ -5,6 +5,7 @@ from datetime import date
 from uuid import uuid4
 from .dao import SalesDAO
 from .database import connect
+from .domain import PaymentInput
 
 VALID_METHODS = {"EFECTIVO", "DEBITO", "CREDITO", "TRANSFERENCIA", "OTRO"}
 
@@ -24,9 +25,9 @@ class SalesService:
             raise ValueError("La venta requiere productos y al menos un pago")
         if len({line.product_id for line in lines}) != len(lines):
             raise ValueError("No repita productos; consolide sus cantidades")
-        if any(line.quantity <= 0 for line in lines):
+        if any(type(line.quantity) is not int or line.quantity <= 0 for line in lines):
             raise ValueError("Las cantidades deben ser positivas")
-        if any(p.amount_cents <= 0 or p.method not in VALID_METHODS for p in payments):
+        if any(type(p.amount_cents) is not int or p.amount_cents <= 0 or p.method not in VALID_METHODS for p in payments):
             raise ValueError("Pago inválido")
         receipt_number = receipt_number or f"T-{uuid4().hex.upper()}"
         with self._db() as db:
@@ -42,8 +43,19 @@ class SalesService:
                 if line.quantity > available: raise ValueError(f"Stock insuficiente para producto {line.product_id}")
                 total += line.quantity * product[0]
                 details.append((line,product[0],product[1]))
-            if sum(p.amount_cents for p in payments) != total:
-                raise ValueError("La suma de los pagos debe coincidir con el total de la venta")
+            paid=sum(p.amount_cents for p in payments)
+            if paid < total:
+                raise ValueError("Importe Insuficiente")
+            change=paid-total
+            if change > sum(p.amount_cents for p in payments if p.method=='EFECTIVO'):
+                raise ValueError("Los pagos electrónicos no pueden superar el total de la venta")
+            collected=[]
+            for p in reversed(payments):
+                deduction=min(change,p.amount_cents) if p.method=='EFECTIVO' else 0
+                change-=deduction
+                if p.amount_cents>deduction:
+                    collected.append(PaymentInput(p.method,p.amount_cents-deduction,p.reference))
+            payments=list(reversed(collected))
             sale_id=db.execute("INSERT INTO sales(location_id,total_cents) VALUES (?,?)",(location_id,total)).lastrowid
             for line,price,cost in details:
                 sale_line_id=db.execute("INSERT INTO sale_lines(sale_id,product_id,quantity,unit_price_cents,unit_cost_cents) VALUES (?,?,?,?,?)",(sale_id,line.product_id,line.quantity,price,cost)).lastrowid
@@ -61,7 +73,7 @@ class SalesService:
         lines=list(lines)
         if not lines or method not in VALID_METHODS:
             raise ValueError("La devolución requiere detalles y un medio de reintegro válido")
-        if any(line.quantity <= 0 or line.condition not in ("VENDIBLE","DANADO") for line in lines):
+        if any(type(line.quantity) is not int or line.quantity <= 0 or line.condition not in ("VENDIBLE","DANADO") for line in lines):
             raise ValueError("Detalle de devolución inválido")
         with self._db() as db:
             sale=db.execute("SELECT location_id FROM sales WHERE id=?",(sale_id,)).fetchone()

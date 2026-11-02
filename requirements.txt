@@ -1,2 +1,2 @@
 flet[desktop]==0.28.3
-# Para exportar PDF, instalar también reportlab.
+reportlab>=4.2,<5

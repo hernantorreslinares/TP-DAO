@@ -6,4 +6,10 @@ tests/.integration-*/
 tests/.reports-*/
 tests/.test-db-*/
 .deps/
+.audit_deps/
 .venv/
+tests/.ui-temp/
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*

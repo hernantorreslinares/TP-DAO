@@ -8,6 +8,7 @@ Las altas y transiciones de negocio pasan por los servicios existentes.
 from collections import defaultdict
 
 from inventario.database import connect, default_database_path, initialize_database
+from inventario.identifiers import normalize_tax_id
 from inventario.domain import PaymentInput, RefundLineInput, SaleLineInput
 from inventario.sales_service import SalesService
 from inventario.services import InventoryService
@@ -47,6 +48,9 @@ SHIPMENTS = (
     )),
     ("REM-005", "centro", (
         ("BUL-M-007", "Preparado", {"GAL-180": 12}),
+    )),
+    ("REM-006", "norte", (
+        ("BUL-M-008", "Verificado", {"CAF-250": 3, "ACE-900": 5, "GAL-180": 6}),
     )),
 )
 
@@ -100,7 +104,12 @@ def find_id(database_path, table, column, value):
     }:
         raise ValueError("Búsqueda no admitida")
     with connect(database_path) as db:
-        row = db.execute(f"SELECT id FROM {table} WHERE {column}=?", (value,)).fetchone()
+        if table == "suppliers":
+            row = db.execute("""SELECT id FROM suppliers WHERE
+                UPPER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(tax_id,'-',''),'.',''),' ',''),char(9),''),char(10),''),char(13),''))=?""",
+                (normalize_tax_id(value),)).fetchone()
+        else:
+            row = db.execute(f"SELECT id FROM {table} WHERE {column}=?", (value,)).fetchone()
         return row[0] if row else None
 
 
@@ -158,6 +167,8 @@ def ensure_shipments(inventory, database_path, stores, products):
                 order_id = db.execute("SELECT replenishment_id FROM delivery_notes WHERE id=?", (note_id,)).fetchone()[0]
         order_lines = {row["code"]: row["id"] for row in inventory.replenishment_lines(order_id)}
 
+        # El manifiesto se cierra antes del primer despacho.
+        prepared = []
         for identifier, target_status, contents in packages:
             package_id = find_id(database_path, "packages", "identifier", identifier)
             if package_id is None:
@@ -173,6 +184,9 @@ def ensure_shipments(inventory, database_path, stores, products):
                 if target_status != "Preparado":
                     inventory.seal_package(package_id, f"PREC-M-{identifier[-3:]}", "Carga de muestra")
                     current = next(row for row in inventory.packages() if row["id"] == package_id)
+            prepared.append((package_id, target_status))
+        for package_id, target_status in prepared:
+            current = next(row for row in inventory.packages() if row["id"] == package_id)
             if current["status"] == "Precintado" and target_status not in ("Preparado", "Precintado"):
                 inventory.dispatch_package(package_id, "Carga de muestra")
                 current = next(row for row in inventory.packages() if row["id"] == package_id)
@@ -181,6 +195,9 @@ def ensure_shipments(inventory, database_path, stores, products):
                 current = next(row for row in inventory.packages() if row["id"] == package_id)
             if current["status"] == "Recibido" and target_status == "Verificado":
                 inventory.verify_package(package_id, "Carga de muestra")
+        note = next(row for row in inventory.delivery_notes() if row["id"] == note_id)
+        if note["document_status"] == "Pendiente" and note["status"] in ("Verificado", "Parcialmente rechazado", "Rechazado"):
+            inventory.verify_delivery_note(note_id, "Carga de muestra")
 
 
 def ensure_sales(inventory, sales, database_path, stores, products):
@@ -229,7 +246,7 @@ def main():
     ensure_sales(inventory, sales, database_path, stores, products)
     print(f"Datos de muestra listos en {database_path}")
     print("2 locales, 3 categorías, 3 proveedores, 6 productos")
-    print("5 remitos, 7 bultos en estados distintos, 2 ventas y 1 devolución")
+    print("6 remitos, 8 bultos en estados distintos, 2 ventas y 1 devolución")
     print("Se puede ejecutar de nuevo sin duplicar los ejemplos.")
 
 

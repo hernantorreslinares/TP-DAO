@@ -6,6 +6,12 @@ from typing import Iterable
 
 from .database import connect
 from .domain import PackageStatus, state_for
+from .identifiers import normalize_tax_id
+
+
+def _positive_integer(value, label="Cantidad"):
+    if type(value) is not int or value <= 0:
+        raise ValueError(f"{label} debe ser un entero positivo")
 
 
 def _required(value: str, label: str) -> str:
@@ -22,13 +28,13 @@ class InventoryService:
     def _db(self):
         return connect(self.database_path)
 
-    def create_location(self, name: str, location_type: str, description: str = "") -> int:
+    def create_location(self, name: str, location_type: str, description: str = "", active: bool = True) -> int:
         if location_type not in ("CD", "LOCAL"):
             raise ValueError("Tipo de ubicación inválido")
         name = _required(name, "Nombre")
         with self._db() as db:
-            cur = db.execute("INSERT INTO locations(name,location_type,description) VALUES (?,?,?)",
-                             (name, location_type, description.strip()))
+            cur = db.execute("INSERT INTO locations(name,location_type,description,active) VALUES (?,?,?,?)",
+                             (name, location_type, description.strip(), int(active)))
             return cur.lastrowid
 
     def update_location(self, location_id: int, name: str, description: str = "", active: bool = True) -> None:
@@ -51,29 +57,29 @@ class InventoryService:
             if not cur.rowcount: raise ValueError("Categoría inexistente")
 
     def categories(self) -> list[sqlite3.Row]:
-        with self._db() as db: return list(db.execute("SELECT * FROM categories ORDER BY name"))
+        with self._db() as db: return list(db.execute("SELECT * FROM categories ORDER BY id"))
 
     def create_supplier(self, tax_id: str, name: str, contact: str = "", active: bool = True) -> int:
         with self._db() as db:
             return db.execute("INSERT INTO suppliers(tax_id,name,contact,active) VALUES (?,?,?,?)",
-                              (_required(tax_id, "CUIT"), _required(name, "Razón social"), contact.strip(), int(active))).lastrowid
+                              (normalize_tax_id(tax_id), _required(name, "Razón social"), contact.strip(), int(active))).lastrowid
 
     def update_supplier(self, supplier_id: int, tax_id: str, name: str, contact: str = "", active: bool = True) -> None:
         with self._db() as db:
             cur = db.execute("UPDATE suppliers SET tax_id=?,name=?,contact=?,active=? WHERE id=?",
-                             (_required(tax_id, "CUIT"), _required(name, "Razón social"), contact.strip(), int(active), supplier_id))
+                             (normalize_tax_id(tax_id), _required(name, "Razón social"), contact.strip(), int(active), supplier_id))
             if not cur.rowcount: raise ValueError("Proveedor inexistente")
 
     def suppliers(self) -> list[sqlite3.Row]:
-        with self._db() as db: return list(db.execute("SELECT * FROM suppliers ORDER BY name"))
+        with self._db() as db: return list(db.execute("SELECT * FROM suppliers ORDER BY id"))
 
     def create_product(self, code: str, name: str, category_id: int, price_cents: int,
-                       reference_cost_cents: int, minimum_stock: int, supplier_ids: Iterable[int] = ()) -> int:
+                       reference_cost_cents: int, minimum_stock: int, supplier_ids: Iterable[int] = (), active: bool = True) -> int:
         self._validate_amounts(price_cents, reference_cost_cents, minimum_stock)
         with self._db() as db:
-            cur = db.execute("""INSERT INTO products(code,name,category_id,price_cents,reference_cost_cents,minimum_stock)
-                VALUES (?,?,?,?,?,?)""", (_required(code, "Código"), _required(name, "Nombre"), category_id,
-                                         price_cents, reference_cost_cents, minimum_stock))
+            cur = db.execute("""INSERT INTO products(code,name,category_id,price_cents,reference_cost_cents,minimum_stock,active)
+                VALUES (?,?,?,?,?,?,?)""", (_required(code, "Código"), _required(name, "Nombre"), category_id,
+                                         price_cents, reference_cost_cents, minimum_stock, int(active)))
             product_id = cur.lastrowid
             db.executemany("INSERT INTO product_suppliers VALUES (?,?)", [(product_id, sid) for sid in supplier_ids])
             return product_id
@@ -91,10 +97,10 @@ class InventoryService:
 
     @staticmethod
     def _validate_amounts(*values):
-        if any(not isinstance(v, int) or v < 0 for v in values): raise ValueError("Precios, costos y mínimo deben ser enteros no negativos")
+        if any(type(v) is not int or v < 0 for v in values): raise ValueError("Precios, costos y mínimo deben ser enteros no negativos")
 
     def products(self) -> list[sqlite3.Row]:
-        with self._db() as db: return list(db.execute("SELECT p.*,c.name category_name FROM products p JOIN categories c ON c.id=p.category_id ORDER BY p.name"))
+        with self._db() as db: return list(db.execute("SELECT p.*,c.name category_name FROM products p JOIN categories c ON c.id=p.category_id ORDER BY p.id"))
 
     def product_supplier_ids(self, product_id: int) -> list[int]:
         with self._db() as db:
@@ -110,7 +116,7 @@ class InventoryService:
 
     def create_replenishment(self, destination_location_id: int, lines: Iterable[tuple[int, int]]) -> int:
         lines = list(lines)
-        if not lines or any(qty <= 0 for _, qty in lines) or len({pid for pid,_ in lines}) != len(lines):
+        if not lines or any(type(qty) is not int or qty <= 0 for _, qty in lines) or len({pid for pid,_ in lines}) != len(lines):
             raise ValueError("La reposición requiere productos únicos y cantidades positivas")
         with self._db() as db:
             dc = db.execute("SELECT id FROM locations WHERE location_type='CD'").fetchone()
@@ -123,22 +129,39 @@ class InventoryService:
 
     def create_delivery_note(self, replenishment_id: int, number: str) -> int:
         with self._db() as db:
-            order=db.execute("SELECT origin_location_id,destination_location_id FROM replenishments WHERE id=?",(replenishment_id,)).fetchone()
+            number=_required(number,'Número de remito')
+            if db.execute('SELECT 1 FROM delivery_notes WHERE number=?',(number,)).fetchone():
+                raise ValueError('El número de remito ya existe')
+            order=db.execute("SELECT origin_location_id,destination_location_id,status FROM replenishments WHERE id=?",(replenishment_id,)).fetchone()
             if order is None: raise ValueError("Reposición inexistente")
-            return db.execute("INSERT INTO delivery_notes(number,replenishment_id,origin_location_id,destination_location_id) VALUES (?,?,?,?)",
+            if order[2] in ('CERRADA','CANCELADA'): raise ValueError("La reposición está cerrada")
+            note_id=db.execute("INSERT INTO delivery_notes(number,replenishment_id,origin_location_id,destination_location_id) VALUES (?,?,?,?)",
                               (_required(number,"Número de remito"),replenishment_id,order[0],order[1])).lastrowid
+            self._refresh_order(db,replenishment_id)
+            return note_id
 
     def create_package(self, delivery_note_id: int, identifier: str) -> int:
         with self._db() as db:
-            return db.execute("INSERT INTO packages(delivery_note_id,identifier) VALUES (?,?)",(delivery_note_id,_required(identifier,"Identificador de bulto"))).lastrowid
+            identifier=_required(identifier,'Identificador de bulto')
+            if db.execute('SELECT 1 FROM packages WHERE identifier=?',(identifier,)).fetchone():
+                raise ValueError('El identificador del bulto ya existe')
+            package_id=db.execute("INSERT INTO packages(delivery_note_id,identifier) VALUES (?,?)",(delivery_note_id,_required(identifier,"Identificador de bulto"))).lastrowid
+            self._refresh_order_for_package(db,package_id)
+            return package_id
 
     def add_package_line(self, package_id: int, replenishment_line_id: int, quantity: int) -> None:
-        if quantity <= 0: raise ValueError("Cantidad debe ser positiva")
+        _positive_integer(quantity)
         with self._db() as db:
+            row=db.execute("""SELECT p.status, dn.replenishment_id, rl.replenishment_id
+                FROM packages p JOIN delivery_notes dn ON dn.id=p.delivery_note_id
+                JOIN replenishment_lines rl ON rl.id=? WHERE p.id=?""", (replenishment_line_id,package_id)).fetchone()
+            if row is None or row[0]!='Preparado' or row[1]!=row[2]:
+                raise ValueError("El bulto debe estar Preparado y la línea pertenecer a su reposición")
             db.execute("""INSERT INTO package_lines(package_id,replenishment_line_id,quantity)
                 VALUES (?,?,?) ON CONFLICT(package_id,replenishment_line_id)
                 DO UPDATE SET quantity=package_lines.quantity+excluded.quantity""",
                 (package_id,replenishment_line_id,quantity))
+            self._refresh_order_for_package(db,package_id)
 
     def _transition(self, db, package_id: int, target: PackageStatus, actor: str, note: str = ""):
         row=db.execute("SELECT status,delivery_note_id FROM packages WHERE id=?",(package_id,)).fetchone()
@@ -152,13 +175,22 @@ class InventoryService:
             row=db.execute("SELECT status FROM packages WHERE id=?",(package_id,)).fetchone()
             if row is None: raise ValueError("Bulto inexistente")
             state_for(PackageStatus(row[0])).transition(PackageStatus.SEALED)
+            if not db.execute("SELECT 1 FROM package_lines WHERE package_id=?",(package_id,)).fetchone():
+                raise ValueError("No se puede precintar un bulto vacío")
             db.execute("UPDATE packages SET seal_code=?,sealed_at=datetime('now') WHERE id=?",(_required(seal_code,"Precinto"),package_id))
             self._transition(db,package_id,PackageStatus.SEALED,actor)
 
     def dispatch_package(self, package_id: int, actor: str="Operador local"):
         with self._db() as db:
+            unsealed=db.execute("""SELECT 1 FROM packages sibling JOIN packages current
+                ON sibling.delivery_note_id=current.delivery_note_id
+                WHERE current.id=? AND sibling.status='Preparado' LIMIT 1""",(package_id,)).fetchone()
+            if unsealed: raise ValueError("Precintá todos los bultos del remito antes del primer despacho")
             db.execute("UPDATE packages SET dispatched_at=datetime('now') WHERE id=?",(package_id,))
             self._transition(db,package_id,PackageStatus.IN_TRANSIT,actor)
+            db.execute("""UPDATE delivery_notes SET dispatched_at=COALESCE(dispatched_at,datetime('now'))
+                WHERE id=(SELECT delivery_note_id FROM packages WHERE id=?)""",(package_id,))
+            self._refresh_order_for_package(db,package_id)
 
     def receive_package(self, package_id: int, seal_intact: bool, actor: str="Operador local"):
         with self._db() as db:
@@ -175,15 +207,85 @@ class InventoryService:
             if not seal_intact:
                 self._transition(db,package_id,PackageStatus.REJECTED,actor,"Rechazo por precinto violado")
                 self._remove_pending(db,package_id)
+                db.execute("""UPDATE delivery_notes SET document_status='Rechazado',
+                    document_verified_at=datetime('now') WHERE id=? AND document_status='Pendiente'
+                    AND NOT EXISTS (SELECT 1 FROM packages WHERE delivery_note_id=? AND status<>'Rechazado')""",(row[0],row[0]))
+                self._refresh_order_for_package(db,package_id)
 
     def verify_package(self, package_id: int, actor: str="Operador local"):
         with self._db() as db:
-            row=db.execute("SELECT seal_check FROM packages WHERE id=?",(package_id,)).fetchone()
+            row=db.execute("SELECT seal_check,status,delivery_note_id FROM packages WHERE id=?",(package_id,)).fetchone()
             if row is None or row[0] != "INTACTO": raise ValueError("El bulto recibido no tiene precinto intacto")
-            self._transition(db,package_id,PackageStatus.VERIFIED,actor)
-            for line in db.execute("SELECT rl.product_id,pl.quantity,dn.destination_location_id FROM package_lines pl JOIN replenishment_lines rl ON rl.id=pl.replenishment_line_id JOIN packages p ON p.id=pl.package_id JOIN delivery_notes dn ON dn.id=p.delivery_note_id WHERE p.id=?",(package_id,)).fetchall():
-                db.execute("UPDATE inventory_balances SET pending_quantity=pending_quantity-?,available_quantity=available_quantity+? WHERE product_id=? AND location_id=?",(line[1],line[1],line[0],line[2]))
-                db.execute("INSERT INTO inventory_movements(product_id,location_id,quantity,condition,operation_type,operation_id) VALUES (?,?,?,'DISPONIBLE','RECEPCION_VERIFICADA',?)",(line[0],line[2],line[1],package_id))
+            if row[1]=='Verificado':
+                if not self._unreleased_package_lines(db,package_id):
+                    raise ValueError("El bulto ya fue verificado y su stock está disponible")
+            else:
+                self._transition(db,package_id,PackageStatus.VERIFIED,actor)
+            note=db.execute("SELECT document_status FROM delivery_notes WHERE id=?",(row[2],)).fetchone()
+            if note[0]=='Rechazado': raise ValueError("El remito está rechazado")
+            db.execute("""UPDATE delivery_notes SET document_status='Verificado',
+                document_verified_at=COALESCE(document_verified_at,datetime('now'))
+                WHERE id=? AND document_status='Pendiente'""",(row[2],))
+            self._release_package_stock(db,package_id)
+            self._refresh_order_for_package(db,package_id)
+
+    def _unreleased_package_lines(self, db, package_id):
+        return db.execute("""SELECT rl.product_id,pl.quantity,dn.destination_location_id
+            FROM package_lines pl JOIN replenishment_lines rl ON rl.id=pl.replenishment_line_id
+            JOIN packages p ON p.id=pl.package_id JOIN delivery_notes dn ON dn.id=p.delivery_note_id
+            WHERE p.id=? AND NOT EXISTS (SELECT 1 FROM inventory_movements im
+                WHERE im.operation_type='RECEPCION_VERIFICADA' AND im.operation_id=p.id
+                AND im.product_id=rl.product_id)""",(package_id,)).fetchall()
+
+    def package_requires_release(self, package_id):
+        """Compatibilidad con bultos verificados antes del flujo de un solo paso."""
+        with self._db() as db:
+            row=db.execute("SELECT status,seal_check FROM packages WHERE id=?",(package_id,)).fetchone()
+            return bool(row and row[0]=='Verificado' and row[1]=='INTACTO'
+                        and self._unreleased_package_lines(db,package_id))
+
+    def _release_package_stock(self, db, package_id):
+        for product,quantity,destination in self._unreleased_package_lines(db,package_id):
+            cur=db.execute("""UPDATE inventory_balances SET pending_quantity=pending_quantity-?,
+                available_quantity=available_quantity+? WHERE product_id=? AND location_id=? AND pending_quantity>=?""",
+                (quantity,quantity,product,destination,quantity))
+            if cur.rowcount!=1: raise ValueError("Saldo pendiente insuficiente para verificar el bulto")
+            db.execute("""INSERT INTO inventory_movements(product_id,location_id,quantity,condition,operation_type,operation_id)
+                VALUES (?,?,?,'DISPONIBLE','RECEPCION_VERIFICADA',?)""",(product,destination,quantity,package_id))
+
+    def verify_delivery_note(self, delivery_note_id: int, actor: str="Operador local"):
+        """Compatibilidad con integraciones previas; la UI verifica desde el bulto."""
+        with self._db() as db:
+            note=db.execute("SELECT document_status FROM delivery_notes WHERE id=?",(delivery_note_id,)).fetchone()
+            if note is None: raise ValueError("Remito inexistente")
+            if note[0]!='Pendiente': return
+            packages=db.execute("SELECT id,status FROM packages WHERE delivery_note_id=?",(delivery_note_id,)).fetchall()
+            if not packages or any(p[1] not in ('Verificado','Rechazado') for p in packages):
+                raise ValueError("Todos los bultos deben estar verificados o rechazados")
+            if not any(p[1]=='Verificado' for p in packages):
+                db.execute("UPDATE delivery_notes SET document_status='Rechazado',document_verified_at=datetime('now') WHERE id=?",(delivery_note_id,))
+                self._refresh_order(db,db.execute("SELECT replenishment_id FROM delivery_notes WHERE id=?",(delivery_note_id,)).fetchone()[0])
+                return
+            db.execute("UPDATE delivery_notes SET document_status='Verificado',document_verified_at=datetime('now') WHERE id=?",(delivery_note_id,))
+            for package in packages:
+                if package[1]!='Verificado': continue
+                self._release_package_stock(db,package[0])
+            self._refresh_order(db,db.execute("SELECT replenishment_id FROM delivery_notes WHERE id=?",(delivery_note_id,)).fetchone()[0])
+
+    def _refresh_order_for_package(self,db,package_id):
+        row=db.execute("""SELECT dn.replenishment_id FROM packages p JOIN delivery_notes dn ON dn.id=p.delivery_note_id WHERE p.id=?""",(package_id,)).fetchone()
+        self._refresh_order(db,row[0])
+
+    def _refresh_order(self,db,replenishment_id):
+        row=db.execute("""SELECT
+          (SELECT COALESCE(SUM(requested_quantity),0) FROM replenishment_lines WHERE replenishment_id=?) requested,
+          (SELECT COALESCE(SUM(im.quantity),0) FROM inventory_movements im JOIN packages p ON p.id=im.operation_id
+           JOIN delivery_notes dn ON dn.id=p.delivery_note_id WHERE dn.replenishment_id=? AND im.operation_type='RECEPCION_VERIFICADA') released,
+          (SELECT COUNT(*) FROM packages p JOIN delivery_notes dn ON dn.id=p.delivery_note_id WHERE dn.replenishment_id=? AND p.status IN ('En tránsito','Recibido','Verificado','Rechazado')) progressed,
+          (SELECT COUNT(*) FROM delivery_notes WHERE replenishment_id=?) packed""",
+          (replenishment_id,)*4).fetchone()
+        status='CERRADA' if row[1]>=row[0] else 'DESPACHADA' if row[2] else 'PREPARANDO' if row[3] else 'BORRADOR'
+        db.execute("UPDATE replenishments SET status=? WHERE id=? AND status<>'CANCELADA'",(status,replenishment_id))
 
     def _remove_pending(self, db, package_id):
         for line in db.execute("SELECT rl.product_id,pl.quantity,dn.destination_location_id FROM package_lines pl JOIN replenishment_lines rl ON rl.id=pl.replenishment_line_id JOIN packages p ON p.id=pl.package_id JOIN delivery_notes dn ON dn.id=p.delivery_note_id WHERE p.id=?",(package_id,)).fetchall():
@@ -201,7 +303,16 @@ class InventoryService:
 
     def replenishment_lines(self, replenishment_id):
         with self._db() as db:
-            return list(db.execute("SELECT rl.*,p.code,p.name FROM replenishment_lines rl JOIN products p ON p.id=rl.product_id WHERE replenishment_id=?", (replenishment_id,)))
+            return list(db.execute("""SELECT rl.*,p.code,p.name,
+                COALESCE((SELECT SUM(pl.quantity) FROM package_lines pl JOIN packages b ON b.id=pl.package_id
+                  WHERE pl.replenishment_line_id=rl.id AND b.status='Verificado'),0) verified_quantity,
+                COALESCE((SELECT SUM(pl.quantity) FROM package_lines pl JOIN packages b ON b.id=pl.package_id
+                  WHERE pl.replenishment_line_id=rl.id AND b.status='Rechazado'),0) rejected_quantity,
+                COALESCE((SELECT SUM(im.quantity) FROM inventory_movements im JOIN packages b ON b.id=im.operation_id
+                  JOIN package_lines pl ON pl.package_id=b.id WHERE pl.replenishment_line_id=rl.id
+                    AND im.product_id=rl.product_id AND im.operation_type='RECEPCION_VERIFICADA'),0) released_quantity
+                FROM replenishment_lines rl JOIN products p ON p.id=rl.product_id
+                WHERE rl.replenishment_id=? ORDER BY rl.id""", (replenishment_id,)))
 
     def packages(self):
         with self._db() as db:
