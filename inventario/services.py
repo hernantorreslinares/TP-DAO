@@ -102,6 +102,41 @@ class InventoryService:
     def products(self) -> list[sqlite3.Row]:
         with self._db() as db: return list(db.execute("SELECT p.*,c.name category_name FROM products p JOIN categories c ON c.id=p.category_id ORDER BY p.id"))
 
+    def find_supplier(self, term: str):
+        from .identifiers import normalize_tax_id
+        term=(term or '').strip()
+        with self._db() as db:
+            if not term: return []
+            digits=''.join(c for c in term if c.isdigit())
+            return list(db.execute("""SELECT * FROM suppliers WHERE
+                instr(lower(name),lower(?))>0 OR CAST(id AS TEXT)=? OR
+                (?<>'' AND instr(replace(replace(tax_id,'-',''),'.',''),?)>0)
+                ORDER BY id""",(term,term,digits,digits)))
+
+    def resolve_supplier_cuits(self, values):
+        from .identifiers import normalize_tax_id
+        identifiers=[normalize_tax_id(v) for v in values]
+        if len(identifiers)!=len(set(identifiers)):
+            raise ValueError('Proveedor repetido')
+        with self._db() as db:
+            result=[]
+            for identifier in identifiers:
+                row=db.execute("SELECT id FROM suppliers WHERE tax_id=?",(identifier,)).fetchone()
+                if row is None: raise ValueError('No se encontró proveedor')
+                result.append(row[0])
+            return result
+
+    def operational_stock(self, product_id=None, location_id=None):
+        sql="""SELECT l.id location_id,l.name location,p.id product_id,p.code,p.name product,
+            coalesce(b.available_quantity,0) available_quantity,coalesce(b.pending_quantity,0) pending_quantity,
+            p.minimum_stock,CASE WHEN coalesce(b.available_quantity,0)<=p.minimum_stock THEN 1 ELSE 0 END at_minimum
+            FROM locations l CROSS JOIN products p LEFT JOIN inventory_balances b
+            ON b.location_id=l.id AND b.product_id=p.id WHERE l.location_type='LOCAL' AND l.active=1 AND p.active=1"""
+        args=[]
+        if product_id is not None: sql+=' AND p.id=?';args.append(product_id)
+        if location_id is not None: sql+=' AND l.id=?';args.append(location_id)
+        with self._db() as db: return list(db.execute(sql+' ORDER BY l.id,p.id',args))
+
     def product_supplier_ids(self, product_id: int) -> list[int]:
         with self._db() as db:
             return [row[0] for row in db.execute("SELECT supplier_id FROM product_suppliers WHERE product_id=? ORDER BY supplier_id", (product_id,))]
@@ -114,11 +149,18 @@ class InventoryService:
         if location_id is not None: sql += " AND b.location_id=?"; args.append(location_id)
         with self._db() as db: return list(db.execute(sql + " ORDER BY l.name,p.name", args))
 
-    def create_replenishment(self, destination_location_id: int, lines: Iterable[tuple[int, int]]) -> int:
+    def create_replenishment(self, destination_location_id: int, lines: Iterable[tuple[int, int]], *, expected_stock=None) -> int:
         lines = list(lines)
         if not lines or any(type(qty) is not int or qty <= 0 for _, qty in lines) or len({pid for pid,_ in lines}) != len(lines):
             raise ValueError("La reposición requiere productos únicos y cantidades positivas")
         with self._db() as db:
+            if expected_stock is not None:
+                from .dashboard_dao import DashboardDAO
+                from .dashboard_service import DashboardService
+                db.execute("BEGIN IMMEDIATE")
+                current=DashboardService.stock_token(DashboardDAO(db).inventory(destination_location_id))
+                if any(pid not in current or pid not in expected_stock or current[pid]!=expected_stock[pid] for pid,_ in lines):
+                    raise ValueError("Cambió el stock, el mínimo o lo pendiente. Actualizá y revisá la sugerencia antes de confirmar.")
             dc = db.execute("SELECT id FROM locations WHERE location_type='CD'").fetchone()
             dest = db.execute("SELECT location_type FROM locations WHERE id=? AND active=1", (destination_location_id,)).fetchone()
             if dc is None or dest is None or dest[0] != "LOCAL": raise ValueError("Debe existir un CD y el destino debe ser un local activo")
@@ -295,7 +337,9 @@ class InventoryService:
         with self._db() as db: return list(db.execute("SELECT * FROM package_status_history WHERE package_id=? ORDER BY id",(package_id,)))
 
     def delivery_notes(self) -> list[sqlite3.Row]:
-        with self._db() as db: return list(db.execute("SELECT * FROM delivery_notes ORDER BY id"))
+        with self._db() as db: return list(db.execute("""SELECT dn.*,origin.name origin_name,dest.name destination_name
+            FROM delivery_notes dn JOIN locations origin ON origin.id=dn.origin_location_id
+            JOIN locations dest ON dest.id=dn.destination_location_id ORDER BY dn.id"""))
 
     def replenishments(self):
         with self._db() as db:

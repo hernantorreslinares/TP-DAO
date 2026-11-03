@@ -39,6 +39,18 @@ def parse_visible_date(value: str | None) -> str | None:
         raise ValueError("Ingresá una fecha válida en formato DD-MM-AAAA") from exc
 
 
+def historical_range(start, end):
+    first=parse_visible_date(start)
+    last=parse_visible_date(end)
+    today=business_today().isoformat()
+    if last and not first: raise ValueError("Seleccioná Desde antes de Hasta")
+    if first and not last: raise ValueError("Completá Hasta para consultar el rango")
+    if first and first>today or last and last>today:
+        raise ValueError("No se permiten fechas futuras en consultas históricas")
+    if first and last and last<first: raise ValueError("Hasta no puede ser anterior a Desde")
+    return first,last
+
+
 def visible_date(value):
     """Muestra fechas ISO y sus horas sin modificar el dato almacenado."""
     if not isinstance(value, str) or not re.match(r"^\d{4}-\d{2}-\d{2}(?:$|[ T])", value):

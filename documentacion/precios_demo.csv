@@ -1,0 +1,101 @@
+﻿Código,Producto,Categoría,Precio en pesos,Tipo de precio,Fuente,Fecha de consulta,Costo
+SIM-001,Arroz Gallo parboil 1 kg,Almacén,2980,Observado,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-002,Arroz Gallo largo fino 500 g,Almacén,1380,Observado,https://diaonline.supermercadosdia.com.ar/gallo,2026-11-03,Estimado por categoría
+SIM-003,Arroz Molinos Ala largo fino 1 kg,Almacén,2350,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-004,Azúcar Ledesma clásica 1 kg,Almacén,1690,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-005,Azúcar Chango común 1 kg,Almacén,1740,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-006,Sal Celusal fina 500 g,Almacén,1480,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-007,Purée de tomate Arcor 520 g,Almacén,2250,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-008,Tomate triturado La Campagnola 500 g,Almacén,2410,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-009,Lentejas secas Luengo 400 g,Almacén,2680,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-010,Garbanzos secos Luengo 400 g,Almacén,2740,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-011,"Coca-Cola original 2,25 l",Bebidas sin alcohol,6100,Observado,https://diaonline.supermercadosdia.com.ar/coke-cocacola,2026-11-03,Estimado por categoría
+SIM-012,"Coca-Cola Zero 2,25 l",Bebidas sin alcohol,6100,Observado,https://diaonline.supermercadosdia.com.ar/coke-cocacola,2026-11-03,Estimado por categoría
+SIM-013,"Sprite lima limón 2,25 l",Bebidas sin alcohol,5800,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/coke-cocacola,2026-11-03,Estimado por categoría
+SIM-014,"Fanta naranja 2,25 l",Bebidas sin alcohol,5800,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/coke-cocacola,2026-11-03,Estimado por categoría
+SIM-015,"Pepsi cola 2,25 l",Bebidas sin alcohol,4900,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/coke-cocacola,2026-11-03,Estimado por categoría
+SIM-016,"Agua mineral Villavicencio 1,5 l",Bebidas sin alcohol,2400,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/coke-cocacola,2026-11-03,Estimado por categoría
+SIM-017,"Agua mineral Eco de los Andes 1,5 l",Bebidas sin alcohol,2190,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/coke-cocacola,2026-11-03,Estimado por categoría
+SIM-018,"Agua saborizada Levité pomelo 1,5 l",Bebidas sin alcohol,2980,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/coke-cocacola,2026-11-03,Estimado por categoría
+SIM-019,Jugo Cepita naranja 1 l,Bebidas sin alcohol,3400,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/coke-cocacola,2026-11-03,Estimado por categoría
+SIM-020,"Agua tónica Schweppes 1,5 l",Bebidas sin alcohol,3900,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/coke-cocacola,2026-11-03,Estimado por categoría
+SIM-021,Leche La Serenísima entera sachet 1 l,Lácteos,2050,Observado,https://www.jumbo.com.ar/lacteos/leches/las-tres-ninas?map=c%2Cc%2Ccategory-1,2026-11-03,Estimado por categoría
+SIM-022,Leche La Serenísima descremada sachet 1 l,Lácteos,2050,Observado,https://www.jumbo.com.ar/lacteos/leches/las-tres-ninas?map=c%2Cc%2Ccategory-1,2026-11-03,Estimado por categoría
+SIM-023,Leche La Serenísima larga vida 1 l,Lácteos,3031,Observado,https://www.jumbo.com.ar/lacteos/leches/las-tres-ninas?map=c%2Cc%2Ccategory-1,2026-11-03,Estimado por categoría
+SIM-024,Yogur Yogurísimo frutilla 190 g,Lácteos,1800,Estimado para demostración,https://www.jumbo.com.ar/lacteos/leches/las-tres-ninas?map=c%2Cc%2Ccategory-1,2026-11-03,Estimado por categoría
+SIM-025,Yogur Ser natural 190 g,Lácteos,1760,Estimado para demostración,https://www.jumbo.com.ar/lacteos/leches/las-tres-ninas?map=c%2Cc%2Ccategory-1,2026-11-03,Estimado por categoría
+SIM-026,Manteca La Serenísima 200 g,Lácteos,4700,Estimado para demostración,https://www.jumbo.com.ar/lacteos/leches/las-tres-ninas?map=c%2Cc%2Ccategory-1,2026-11-03,Estimado por categoría
+SIM-027,Queso cremoso Cremón 500 g,Lácteos,7800,Estimado para demostración,https://www.jumbo.com.ar/lacteos/leches/las-tres-ninas?map=c%2Cc%2Ccategory-1,2026-11-03,Estimado por categoría
+SIM-028,Queso untable Casancrem clásico 290 g,Lácteos,5900,Estimado para demostración,https://www.jumbo.com.ar/lacteos/leches/las-tres-ninas?map=c%2Cc%2Ccategory-1,2026-11-03,Estimado por categoría
+SIM-029,Crema de leche La Serenísima 200 ml,Lácteos,3400,Estimado para demostración,https://www.jumbo.com.ar/lacteos/leches/las-tres-ninas?map=c%2Cc%2Ccategory-1,2026-11-03,Estimado por categoría
+SIM-030,Dulce de leche La Serenísima clásico 400 g,Lácteos,4175,Observado,https://diaonline.supermercadosdia.com.ar/desayuno-y-merienda/dulces-y-untables,2026-11-03,Estimado por categoría
+SIM-031,Jabón líquido Skip bio enzimas 800 ml,Limpieza,4740,Observado,https://diaonline.supermercadosdia.com.ar/limpieza/ropa-y-lavado/jabon-liquido,2026-11-03,Estimado por categoría
+SIM-032,Jabón líquido Ariel platinum 3 l,Limpieza,17490,Observado,https://diaonline.supermercadosdia.com.ar/limpieza/ropa-y-lavado/jabon-liquido,2026-11-03,Estimado por categoría
+SIM-033,Jabón líquido Ala matic 800 ml,Limpieza,5800,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/limpieza/ropa-y-lavado/jabon-liquido,2026-11-03,Estimado por categoría
+SIM-034,Detergente Magistral limón 750 ml,Limpieza,4200,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/limpieza/ropa-y-lavado/jabon-liquido,2026-11-03,Estimado por categoría
+SIM-035,Lavandina Ayudín clásica 1 l,Limpieza,2600,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/limpieza/ropa-y-lavado/jabon-liquido,2026-11-03,Estimado por categoría
+SIM-036,Lavandina Ayudín ropa blanca 2 l,Limpieza,4300,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/limpieza/ropa-y-lavado/jabon-liquido,2026-11-03,Estimado por categoría
+SIM-037,Suavizante Comfort concentrado 900 ml,Limpieza,6800,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/limpieza/ropa-y-lavado/jabon-liquido,2026-11-03,Estimado por categoría
+SIM-038,Limpiador Cif crema 750 g,Limpieza,5600,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/limpieza/ropa-y-lavado/jabon-liquido,2026-11-03,Estimado por categoría
+SIM-039,Desinfectante Lysoform aerosol 360 ml,Limpieza,7500,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/limpieza/ropa-y-lavado/jabon-liquido,2026-11-03,Estimado por categoría
+SIM-040,Limpiavidrios Cif 500 ml,Limpieza,4100,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/limpieza/ropa-y-lavado/jabon-liquido,2026-11-03,Estimado por categoría
+SIM-041,Shampoo Sedal ceramidas 340 ml,Higiene personal,6200,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/perfumeria,2026-11-03,Estimado por categoría
+SIM-042,Acondicionador Sedal ceramidas 340 ml,Higiene personal,6200,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/perfumeria,2026-11-03,Estimado por categoría
+SIM-043,Shampoo Pantene restauración 400 ml,Higiene personal,9800,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/perfumeria,2026-11-03,Estimado por categoría
+SIM-044,Jabón Dove original 90 g,Higiene personal,2900,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/perfumeria,2026-11-03,Estimado por categoría
+SIM-045,Jabón Rexona antibacterial 90 g,Higiene personal,2300,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/perfumeria,2026-11-03,Estimado por categoría
+SIM-046,Pasta dental Colgate total 90 g,Higiene personal,6800,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/perfumeria,2026-11-03,Estimado por categoría
+SIM-047,Pasta dental Oral-B complete 70 g,Higiene personal,4800,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/perfumeria,2026-11-03,Estimado por categoría
+SIM-048,Desodorante Rexona women aerosol 150 ml,Higiene personal,7000,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/perfumeria,2026-11-03,Estimado por categoría
+SIM-049,Desodorante Axe body spray 150 ml,Higiene personal,7600,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/perfumeria,2026-11-03,Estimado por categoría
+SIM-050,Papel higiénico Higienol doble hoja 4 rollos,Higiene personal,7200,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/perfumeria,2026-11-03,Estimado por categoría
+SIM-051,Galletitas surtidas Bagley 400 g,Galletitas y snacks,3869,Observado,https://diaonline.supermercadosdia.com.ar/desayuno/galletitas-y-cereales/400?PS=16&map=c,2026-11-03,Estimado por categoría
+SIM-052,Galletitas surtidas Diversión 400 g,Galletitas y snacks,3144,Observado,https://diaonline.supermercadosdia.com.ar/desayuno/galletitas-y-cereales/400?PS=16&map=c,2026-11-03,Estimado por categoría
+SIM-053,Galletitas Oreo original 118 g,Galletitas y snacks,2900,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/Almac%C3%A9n/Picadas/Snacks/,2026-11-03,Estimado por categoría
+SIM-054,Galletitas Chocolinas 250 g,Galletitas y snacks,3500,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/Almac%C3%A9n/Picadas/Snacks/,2026-11-03,Estimado por categoría
+SIM-055,Galletitas Terrabusi variedad 400 g,Galletitas y snacks,4400,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/Almac%C3%A9n/Picadas/Snacks/,2026-11-03,Estimado por categoría
+SIM-056,Galletitas Criollitas 300 g,Galletitas y snacks,2600,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/Almac%C3%A9n/Picadas/Snacks/,2026-11-03,Estimado por categoría
+SIM-057,Papas fritas Lays clásicas 150 g,Galletitas y snacks,5900,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/Almac%C3%A9n/Picadas/Snacks/,2026-11-03,Estimado por categoría
+SIM-058,Nachos Doritos queso 129 g,Galletitas y snacks,5850,Observado,https://diaonline.supermercadosdia.com.ar/Almac%C3%A9n/Picadas/Snacks/,2026-11-03,Estimado por categoría
+SIM-059,Palitos salados Pehuamar 120 g,Galletitas y snacks,2400,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/Almac%C3%A9n/Picadas/Snacks/,2026-11-03,Estimado por categoría
+SIM-060,Maní salado Pehuamar 150 g,Galletitas y snacks,3200,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/Almac%C3%A9n/Picadas/Snacks/,2026-11-03,Estimado por categoría
+SIM-061,Atún La Campagnola al natural 170 g,Conservas,5800,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/conservas?page=4,2026-11-03,Estimado por categoría
+SIM-062,Atún Arcor al aceite 170 g,Conservas,5200,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/conservas?page=4,2026-11-03,Estimado por categoría
+SIM-063,Choclo en granos Arcor 300 g,Conservas,2600,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/conservas?page=4,2026-11-03,Estimado por categoría
+SIM-064,Arvejas Arcor lata 300 g,Conservas,2100,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/conservas?page=4,2026-11-03,Estimado por categoría
+SIM-065,Jardinera Arcor lata 300 g,Conservas,2300,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/conservas?page=4,2026-11-03,Estimado por categoría
+SIM-066,Palmitos La Campagnola 400 g,Conservas,8500,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/conservas?page=4,2026-11-03,Estimado por categoría
+SIM-067,Duraznos al natural Arcor 820 g,Conservas,5400,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/conservas?page=4,2026-11-03,Estimado por categoría
+SIM-068,Peras en almíbar La Campagnola 820 g,Conservas,5900,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/conservas?page=4,2026-11-03,Estimado por categoría
+SIM-069,Aceitunas verdes Nucete 200 g,Conservas,4300,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/conservas?page=4,2026-11-03,Estimado por categoría
+SIM-070,Sardinas Gomes da Costa 125 g,Conservas,4600,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/conservas?page=4,2026-11-03,Estimado por categoría
+SIM-071,Fideos Matarazzo spaghetti n°3 500 g,Pastas y harinas,2200,Observado,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-072,Fideos Matarazzo mostachol n°52 500 g,Pastas y harinas,2200,Observado,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-073,Fideos Lucchetti tirabuzón 500 g,Pastas y harinas,2100,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-074,Fideos Don Vicente tallarín 500 g,Pastas y harinas,3200,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-075,Fideos Terrabusi coditos 500 g,Pastas y harinas,2200,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-076,Harina Pureza 0000 1 kg,Pastas y harinas,2300,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-077,Harina Morixe 000 1 kg,Pastas y harinas,1900,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-078,Harina Blancaflor leudante 1 kg,Pastas y harinas,3200,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-079,Premezcla Chacabuco sin gluten 500 g,Pastas y harinas,4900,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-080,Polenta Presto Pronta 500 g,Pastas y harinas,1900,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/pastas-y-arroces?page=4,2026-11-03,Estimado por categoría
+SIM-081,Aceite girasol DIA 900 ml,Aceites y condimentos,3645,Observado,https://diaonline.supermercadosdia.com.ar/almacen/aceites-y-aderezos/aceites,2026-11-03,Estimado por categoría
+SIM-082,"Aceite girasol Natura 1,5 l",Aceites y condimentos,7460,Observado,https://diaonline.supermercadosdia.com.ar/almacen/aceites-y-aderezos/aceites,2026-11-03,Estimado por categoría
+SIM-083,"Aceite girasol Cañuelas 1,5 l",Aceites y condimentos,6985,Observado,https://diaonline.supermercadosdia.com.ar/almacen/aceites-y-aderezos/aceites,2026-11-03,Estimado por categoría
+SIM-084,Aceite girasol Cocinero 900 ml,Aceites y condimentos,4900,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/aceites-y-aderezos/aceites,2026-11-03,Estimado por categoría
+SIM-085,Aceite mezcla Cocinero 900 ml,Aceites y condimentos,4200,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/aceites-y-aderezos/aceites,2026-11-03,Estimado por categoría
+SIM-086,Aceite oliva La Toscana 250 ml,Aceites y condimentos,10700,Observado,https://diaonline.supermercadosdia.com.ar/almacen/aceites-y-aderezos/aceites,2026-11-03,Estimado por categoría
+SIM-087,Vinagre de alcohol Menoyo 1 l,Aceites y condimentos,2600,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/aceites-y-aderezos/aceites,2026-11-03,Estimado por categoría
+SIM-088,Vinagre de manzana Menoyo 500 ml,Aceites y condimentos,3200,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/aceites-y-aderezos/aceites,2026-11-03,Estimado por categoría
+SIM-089,Mayonesa Hellmann's 475 g,Aceites y condimentos,5400,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/aceites-y-aderezos/aceites,2026-11-03,Estimado por categoría
+SIM-090,Mostaza Savora 250 g,Aceites y condimentos,3100,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/almacen/aceites-y-aderezos/aceites,2026-11-03,Estimado por categoría
+SIM-091,Dulce de leche La Serenísima colonial 400 g,Desayuno,4990,Observado,https://diaonline.supermercadosdia.com.ar/desayuno-y-merienda/dulces-y-untables,2026-11-03,Estimado por categoría
+SIM-092,Dulce de leche DIA 400 g,Desayuno,2900,Observado,https://diaonline.supermercadosdia.com.ar/desayuno-y-merienda/dulces-y-untables,2026-11-03,Estimado por categoría
+SIM-093,Mermelada DIA frutos rojos 454 g,Desayuno,3580,Observado,https://diaonline.supermercadosdia.com.ar/desayuno-y-merienda/dulces-y-untables,2026-11-03,Estimado por categoría
+SIM-094,Mermelada Arcor durazno 454 g,Desayuno,3900,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/desayuno-y-merienda/dulces-y-untables,2026-11-03,Estimado por categoría
+SIM-095,Miel Aleluya pura 500 g,Desayuno,7800,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/desayuno-y-merienda/dulces-y-untables,2026-11-03,Estimado por categoría
+SIM-096,Café Cabrales molido 250 g,Desayuno,8900,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/desayuno-y-merienda/dulces-y-untables,2026-11-03,Estimado por categoría
+SIM-097,Café Nescafé dolca 170 g,Desayuno,12900,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/desayuno-y-merienda/dulces-y-untables,2026-11-03,Estimado por categoría
+SIM-098,Yerba Taragüi clásica 500 g,Desayuno,4100,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/desayuno-y-merienda/dulces-y-untables,2026-11-03,Estimado por categoría
+SIM-099,Yerba Playadito 1 kg,Desayuno,7600,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/desayuno-y-merienda/dulces-y-untables,2026-11-03,Estimado por categoría
+SIM-100,Té La Virginia clásico 25 saquitos,Desayuno,2600,Estimado para demostración,https://diaonline.supermercadosdia.com.ar/desayuno-y-merienda/dulces-y-untables,2026-11-03,Estimado por categoría

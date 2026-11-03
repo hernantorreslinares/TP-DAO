@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS products (
     minimum_stock INTEGER NOT NULL DEFAULT 0 CHECK (minimum_stock >= 0),
     active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
 );
+CREATE UNIQUE INDEX IF NOT EXISTS products_code_casefold ON products(lower(trim(code)));
 CREATE TABLE IF NOT EXISTS product_suppliers (
     product_id INTEGER NOT NULL REFERENCES products(id),
     supplier_id INTEGER NOT NULL REFERENCES suppliers(id),
@@ -197,8 +198,6 @@ CREATE TRIGGER package_line_insert_guard
 BEFORE INSERT ON package_lines
 WHEN typeof(NEW.quantity) <> 'integer' OR NEW.quantity <= 0
   OR (SELECT status FROM packages WHERE id=NEW.package_id) <> 'Preparado'
-  OR EXISTS (SELECT 1 FROM packages p2 JOIN packages p1 ON p1.delivery_note_id=p2.delivery_note_id
-             WHERE p1.id=NEW.package_id AND p2.status NOT IN ('Preparado','Precintado'))
   OR (SELECT dn.replenishment_id FROM packages p JOIN delivery_notes dn ON dn.id=p.delivery_note_id
       WHERE p.id=NEW.package_id) IS NOT (SELECT replenishment_id FROM replenishment_lines WHERE id=NEW.replenishment_line_id)
 BEGIN
@@ -209,8 +208,6 @@ BEFORE UPDATE ON package_lines
 WHEN typeof(NEW.quantity) <> 'integer' OR NEW.quantity <= 0
   OR (SELECT status FROM packages WHERE id=OLD.package_id) <> 'Preparado'
   OR (SELECT status FROM packages WHERE id=NEW.package_id) <> 'Preparado'
-  OR EXISTS (SELECT 1 FROM packages p2 JOIN packages p1 ON p1.delivery_note_id=p2.delivery_note_id
-             WHERE p1.id=NEW.package_id AND p2.status NOT IN ('Preparado','Precintado'))
   OR (SELECT dn.replenishment_id FROM packages p JOIN delivery_notes dn ON dn.id=p.delivery_note_id
       WHERE p.id=NEW.package_id) IS NOT (SELECT replenishment_id FROM replenishment_lines WHERE id=NEW.replenishment_line_id)
 BEGIN
@@ -219,18 +216,23 @@ END;
 CREATE TRIGGER package_line_delete_guard
 BEFORE DELETE ON package_lines
 WHEN (SELECT status FROM packages WHERE id=OLD.package_id) <> 'Preparado'
-  OR EXISTS (SELECT 1 FROM packages p2 JOIN packages p1 ON p1.delivery_note_id=p2.delivery_note_id
-             WHERE p1.id=OLD.package_id AND p2.status NOT IN ('Preparado','Precintado'))
 BEGIN
     SELECT RAISE(ABORT, 'Solo se puede modificar un bulto Preparado');
 END;
-CREATE TRIGGER IF NOT EXISTS package_insert_guard
+DROP TRIGGER IF EXISTS package_insert_guard;
+CREATE TRIGGER package_insert_guard
 BEFORE INSERT ON packages
-WHEN (SELECT document_status FROM delivery_notes WHERE id=NEW.delivery_note_id) <> 'Pendiente'
-  OR EXISTS (SELECT 1 FROM packages p WHERE p.delivery_note_id=NEW.delivery_note_id
-             AND p.status NOT IN ('Preparado','Precintado'))
+WHEN (SELECT document_status FROM delivery_notes WHERE id=NEW.delivery_note_id) = 'Rechazado'
+  OR NOT EXISTS (
+      SELECT 1 FROM replenishment_lines rl
+      JOIN delivery_notes dn ON dn.replenishment_id=rl.replenishment_id
+      WHERE dn.id=NEW.delivery_note_id
+        AND rl.requested_quantity > COALESCE((SELECT SUM(pl.quantity)
+            FROM package_lines pl JOIN packages p ON p.id=pl.package_id
+            WHERE pl.replenishment_line_id=rl.id AND p.status <> 'Rechazado'), 0)
+  )
 BEGIN
-    SELECT RAISE(ABORT, 'El remito ya inició su despacho o está cerrado');
+    SELECT RAISE(ABORT, 'El remito no tiene cantidades pendientes para otro bulto');
 END;
 CREATE TRIGGER IF NOT EXISTS package_rejected_allocation_refresh
 AFTER UPDATE OF status ON packages

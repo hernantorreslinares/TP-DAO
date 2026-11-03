@@ -1,10 +1,37 @@
 """Inicialización y conexiones de la persistencia SQLite local."""
 
 import sqlite3
+from contextvars import ContextVar
+from contextlib import contextmanager
 from pathlib import Path
 from .identifiers import normalize_tax_id
 
 PACKAGE_DIR = Path(__file__).resolve().parent
+_demo_timestamp: ContextVar[str | None] = ContextVar("demo_timestamp", default=None)
+
+
+class ManagedConnection(sqlite3.Connection):
+    """Confirma o revierte la transacción y libera el archivo al salir del with."""
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            return super().__exit__(exc_type, exc_value, traceback)
+        finally:
+            self.close()
+
+
+@contextmanager
+def demonstration_time(timestamp: str):
+    """Fija el reloj SQL solo durante la generación de datos simulados.
+
+    Afecta también los DEFAULT y triggers, sin alterar el historial después de
+    insertarlo. El resto de la aplicación conserva el reloj de SQLite.
+    """
+    token = _demo_timestamp.set(timestamp)
+    try:
+        yield
+    finally:
+        _demo_timestamp.reset(token)
 
 
 def default_database_path() -> Path:
@@ -14,7 +41,10 @@ def default_database_path() -> Path:
 def connect(database_path: str | Path | None = None) -> sqlite3.Connection:
     path = Path(database_path) if database_path else default_database_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(path)
+    connection = sqlite3.connect(path, factory=ManagedConnection)
+    frozen = _demo_timestamp.get()
+    if frozen is not None:
+        connection.create_function("datetime", 1, lambda value: frozen if value == "now" else None)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     return connection
@@ -25,6 +55,11 @@ def initialize_database(database_path: str | Path | None = None) -> Path:
     with connect(path) as connection:
         # La colisión debe resolverse manualmente antes de instalar el índice único.
         supplier_table = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='suppliers'").fetchone()
+        product_table = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='products'").fetchone()
+        if product_table:
+            conflict = connection.execute("SELECT lower(trim(code)),group_concat(id) FROM products GROUP BY lower(trim(code)) HAVING count(*)>1 LIMIT 1").fetchone()
+            if conflict:
+                raise ValueError(f"Códigos de producto duplicados al ignorar mayúsculas: {conflict[0]} (IDs {conflict[1]}). Resolver antes de migrar.")
         if supplier_table:
             seen = {}
             for row in connection.execute("SELECT id,tax_id FROM suppliers ORDER BY id"):

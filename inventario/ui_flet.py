@@ -10,7 +10,7 @@ import flet as ft
 from .domain import PaymentInput, RefundLineInput, SaleLineInput
 from .amount_format import (format_cents, format_money_input, group_digits,
                             money_to_cents, parse_grouped_int)
-from .date_format import parse_visible_date, visible_date, business_today, business_date_utc, visible_business_datetime
+from .date_format import parse_visible_date, historical_range, visible_date, business_today, business_date_utc, visible_business_datetime
 from .reporting import (CSVExportStrategy, PDFExportStrategy, ReportService,
                         PAYMENT_METHOD_LABELS, report_display_value, report_field_label)
 from .sales_service import SalesService, VALID_METHODS
@@ -40,6 +40,7 @@ SECTIONS = (
 REPORT_FILE_NAMES = {
     "revenue": "ventas_e_ingresos", "product_margin": "productos_y_margen",
     "stock_levels": "existencias_y_minimos", "rejected_packages": "bultos_rechazados_y_mermas",
+    "inventory_needs": "inventario_y_reposicion", "logistics_performance": "rendimiento_logistico",
 }
 
 
@@ -87,12 +88,14 @@ def date_input(page, label, value=""):
     def picked(event):
         if event.control.value:
             field.value = event.control.value.strftime("%d-%m-%Y")
+            if field.on_change:
+                field.on_change(None)
             page.update()
     picker = ft.DatePicker(
         date_picker_entry_mode=ft.DatePickerEntryMode.CALENDAR_ONLY,
         help_text=f"Seleccioná la fecha: {label.lower()}",
         confirm_text="Aceptar", cancel_text="Cancelar", on_change=picked,
-        last_date=datetime(2100, 12, 31),
+        last_date=datetime.combine(business_today(),datetime.min.time()),
     )
     def open_calendar(event):
         try:
@@ -109,6 +112,23 @@ def date_input(page, label, value=""):
     return field, control
 
 
+def date_range_inputs(page, start_value="", end_value=""):
+    start,start_control=date_input(page,"Desde",start_value)
+    end,end_control=date_input(page,"Hasta",end_value)
+    def changed(event=None):
+        try: first=parse_visible_date(start.value)
+        except ValueError: first=None
+        end_control.disabled=not bool(first)
+        if first and end.value:
+            try: last=parse_visible_date(end.value)
+            except ValueError: last=None
+            if last and last<first: end.value=""
+        if event is not None: page.update()
+    start.on_change=changed
+    changed()
+    return start,start_control,end,end_control
+
+
 ALL_OPTION_KEY = "__todos__"
 
 
@@ -120,6 +140,7 @@ def choices(label, rows, value=None, width=230, all_option=False, name_key="name
                else str(value) if value is not None else (keys[0] if keys else None))
     if current not in keys: current = keys[0] if keys else None
     return ft.Dropdown(label=label, options=opts, value=current, width=width, dense=True,
+                       enable_filter=True,enable_search=True,editable=True,hint_text="Buscar o seleccionar",
                        border_color=LINE, focused_border_color=ORANGE)
 
 
@@ -154,11 +175,11 @@ def panel(title, *controls):
 
 def state_cell(value):
     value = "" if value is None else str(value)
-    if value in ("Verificado", "Intacto", "En nivel", "Vendible"):
+    if value in ("Verificado", "Intacto", "En nivel", "Vendible", "Normal"):
         fg, bg = GREEN, "#E8F3E9"
-    elif value in ("Rechazado", "Parcialmente rechazado", "Violado", "Bajo mínimo", "Dañado / merma"):
+    elif value in ("Rechazado", "Parcialmente rechazado", "Violado", "Bajo mínimo", "Dañado / merma", "Sin stock"):
         fg, bg = RED, "#FCEBE8"
-    elif value in ("Recibido", "En tránsito", "Precintado", "Pendiente"):
+    elif value in ("Recibido", "En tránsito", "Precintado", "Pendiente", "Cubierto por reposición pendiente"):
         fg, bg = "#82541C", "#FFF2DA"
     else:
         fg, bg = MUTED, BG
@@ -178,38 +199,33 @@ def display_value(key, value):
 
 def data_table(columns, rows, on_pick=None, state_columns=(), action_label="Seleccionar",
                money_columns=(), can_pick=None, _limit=True, selected_id=None):
-    if _limit and len(rows)>5:
+    if _limit and rows:
         all_rows=list(rows)
-        if all(hasattr(row,'keys') and 'id' in row.keys() for row in all_rows):
-            newest=sorted(range(len(all_rows)),key=lambda i:all_rows[i]['id'],reverse=True)[:5]
-            if selected_id is not None:
-                picked=next((i for i,row in enumerate(all_rows) if row['id']==selected_id),None)
-                if picked is not None and picked not in newest:
-                    newest=newest[:4]+[picked]
-            preview=[row for i,row in enumerate(all_rows) if i in newest]
-        else:
-            preview=all_rows[:5]
-        result=data_table(columns,preview,on_pick,state_columns,action_label,money_columns,can_pick,_limit=False,selected_id=selected_id)
-        result._expanded=False
-        footer=ft.Row(wrap=True,controls=[])
-        def toggle(e):
-            result._expanded=not result._expanded
-            desktop,mobile=result._table_views
-            is_mobile=mobile.visible
-            rebuilt=data_table(columns,all_rows if result._expanded else preview,on_pick,state_columns,
-                               action_label,money_columns,can_pick,_limit=False,selected_id=selected_id)
-            result.content=rebuilt.content
-            result._table_views=rebuilt._table_views
+        total=len(all_rows)
+        result=data_table(columns,all_rows[:10],on_pick,state_columns,action_label,money_columns,can_pick,_limit=False,selected_id=selected_id)
+        result._page=1
+        result._page_count=(total+9)//10
+        footer=ft.Row(wrap=True,spacing=12,controls=[])
+        def go(delta):
+            result._page=max(1,min(result._page_count,result._page+delta))
+            subset=all_rows[(result._page-1)*10:result._page*10]
+            is_mobile=result._table_views[1].visible
+            built=data_table(columns,subset,on_pick,state_columns,action_label,money_columns,can_pick,_limit=False,selected_id=selected_id)
+            result.content=built.content
+            result._table_views=built._table_views
             result._table_views[0].visible=not is_mobile
             result._table_views[1].visible=is_mobile
-            update_footer()
+            result._grid=built._grid
             result.content.controls.append(footer)
-            if hasattr(result,'_refresh_layout'):
-                result._refresh_layout()
+            update_footer()
+            if hasattr(result,'_refresh_layout'): result._refresh_layout()
             result.update()
         def update_footer():
-            footer.controls=[ft.Text(f"Mostrando {len(all_rows) if result._expanded else 5} de {len(all_rows)} registros",size=12,color=MUTED),
-                             button('Ver últimos 5' if result._expanded else 'Ver todos',toggle)]
+            first=(result._page-1)*10+1
+            last=min(result._page*10,total)
+            footer.controls=[ft.Text(f"Mostrando {first}–{last} de {total} registros · Página {result._page} de {result._page_count}",size=12,color=MUTED),
+                button('Anterior',lambda e:go(-1),disabled=result._page==1),
+                button('Siguiente',lambda e:go(1),disabled=result._page==result._page_count)]
         update_footer()
         result.content.controls.append(footer)
         return result
@@ -258,6 +274,7 @@ def data_table(columns, rows, on_pick=None, state_columns=(), action_label="Sele
     mobile=ft.Column(visible=False,spacing=10,controls=cards,horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
     result=ft.Container(width=float('inf'),content=ft.Column(controls=[desktop,mobile],horizontal_alignment=ft.CrossAxisAlignment.STRETCH))
     result._table_views=(desktop,mobile)
+    result._grid=grid
     return result
 
 
@@ -267,8 +284,11 @@ class InventoryFletApp:
         self.inventory = InventoryService(database_path)
         self.sales = SalesService(database_path)
         self.reports = ReportService(database_path)
+        self.dashboard_view = None
+        self.suggested_stock_token = None
         self.section = "dashboard"
         self.edit_id = None
+        self.catalog_form_open = {"locations": False, "suppliers": False, "products": False}
         self.product_drafts = {}
         self.product_form_fields = None
         self.product_form_target = None
@@ -297,6 +317,8 @@ class InventoryFletApp:
         self.report_has_run = False
         self.report_key = "revenue"
         self.report_filter = {}
+        self.list_filters = {"locations":"1","suppliers":"1","products":"1"}
+        self.search_terms = {"suppliers":"","products":""}
         self.export_format = "csv"
         self.root = None
         self.main_content = None
@@ -372,6 +394,9 @@ class InventoryFletApp:
             self._update_feedback()
 
     def navigate(self, section, package_id=None, sale_id=None):
+        self.sidebar_open=False
+        if self.dashboard_view is not None:
+            self.dashboard_view.generation += 1
         self._capture_product_draft()
         self.section = section
         self.edit_id = None
@@ -395,9 +420,9 @@ class InventoryFletApp:
         self._capture_product_draft()
         locations = self.inventory.locations()
         local_rows = [r for r in locations if r["location_type"] == "LOCAL" and r["active"]]
-        products = self.inventory.products()
-        levels = self.reports.stock_levels()
-        packages = self.inventory.packages()
+        products = self.inventory.products() if self.section != "dashboard" else []
+        levels = self.inventory.operational_stock() if self.section == "stock" else self.reports.stock_levels() if self.section != "dashboard" else []
+        packages = self.inventory.packages() if self.section != "dashboard" else []
         self.context = {"locations": locations, "locals": local_rows, "products": products,
                         "levels": levels, "packages": packages}
         if self.root is None:
@@ -417,7 +442,6 @@ class InventoryFletApp:
                         ft.Text(business_today().strftime("%d-%m-%Y"), color=MUTED, size=12)]))]))
         self.feedback_bar = ft.Container(margin=ft.margin.symmetric(horizontal=24),padding=12,border_radius=10)
         self.main_content.controls = [self.header,self.feedback_bar,
-            *([*self._summary(levels, packages)] if self.section == "dashboard" else []),
             *self._section_controls()]
         self._apply_responsive_layout()
         self._update_feedback(update_page=False)
@@ -507,6 +531,8 @@ class InventoryFletApp:
             threshold=getattr(control,'_desktop_min_width',650)
             desktop.visible=maximum_width>=threshold
             mobile.visible=maximum_width<threshold
+            if hasattr(control,'_grid'):
+                control._grid.width=max(maximum_width,110*len(control._grid.columns))
         if isinstance(control,(ft.TextField,ft.Dropdown,ft.ElevatedButton,ft.OutlinedButton)):
             preferred=getattr(control,'_preferred_width',control.width)
             control._preferred_width=preferred
@@ -514,7 +540,18 @@ class InventoryFletApp:
                 control.width=maximum_width
             else:
                 control.width=min(preferred,maximum_width) if isinstance(preferred,(int,float)) else None
+        if isinstance(control,(ft.LineChart,ft.BarChart)):
+            control.width=maximum_width
         if isinstance(control,ft.Row):
+            if hasattr(control,'_dashboard_columns'):
+                count=min(control._dashboard_columns,max(1,int((maximum_width+12)/270)))
+                width=(maximum_width-12*(count-1))/count
+                control.wrap=True
+                for child in control.controls:
+                    child.width=width
+                    child._preferred_width=width
+                    self._fit_form_fields(child,width)
+                return
             if getattr(control,'_replenishment_split',False) or getattr(control,'_package_overview',False):
                 package_overview=getattr(control,'_package_overview',False)
                 stacked=not package_overview and maximum_width<1180
@@ -609,22 +646,20 @@ class InventoryFletApp:
     def _pick_edit(self, row):
         self._capture_product_draft()
         self.edit_id = row["id"]
+        if self.section in self.catalog_form_open:
+            self.catalog_form_open[self.section] = True
+        self.render()
+
+    def _new_catalog_item(self):
+        self._clear_edit()
+        self.catalog_form_open[self.section] = True
         self.render()
 
     def _dashboard(self):
-        low = [r for r in self.context["levels"] if r["at_minimum"]]
-        waiting = [r for r in self.context["packages"] if r["status"] == "Recibido"]
-        sales = self.sales.sales()
-        today_sales = [r for r in sales if business_date_utc(r["occurred_at"]) == business_today()]
-        today_total = sum(r["total_cents"] for r in today_sales)
-        return ft.Column(spacing=18, controls=[
-            ft.Row(wrap=True, spacing=14, controls=[
-                self._metric_card("Ventas de hoy", format_cents(today_total), f"{len(today_sales)} operaciones"),
-                self._metric_card("Productos activos", sum(bool(p["active"]) for p in self.context["products"]), "En el catálogo"),
-                self._metric_card("Bajo mínimo", len(low), "Por local"),
-                self._metric_card("Bultos por verificar", len(waiting), "Recibidos"),
-            ]),
-        ])
+        from .dashboard_view import DashboardView
+        if self.dashboard_view is None:
+            self.dashboard_view=DashboardView(self)
+        return self.dashboard_view.build()
 
     @staticmethod
     def _metric_card(label, value, detail):
@@ -653,6 +688,23 @@ class InventoryFletApp:
     def _catalog_table(self, rows, fields):
         return data_table(fields, rows, self._pick_edit)
 
+    def _state_filter(self, section):
+        field=choices("Mostrar",[{"id":"1","name":"Activos"},{"id":"0","name":"Inactivos"}],self.list_filters.get(section,"1"),160)
+        def change(event):
+            self.list_filters[section]=field.value
+            self.render()
+        field.on_change=change
+        return field
+
+    def _search(self, section, label):
+        field=text_input(label,self.search_terms.get(section,""),290)
+        def change(event):
+            self.search_terms[section]=field.value
+            updater=getattr(self,"_live_search_update",None)
+            if updater: updater()
+        field.on_change=change
+        return field
+
     def _locations(self):
         rows = self.context["locations"]
         current = next((r for r in rows if r["id"] == self.edit_id), None)
@@ -664,11 +716,13 @@ class InventoryFletApp:
         def save():
             if current: return self.inventory.update_location(current["id"], name.value, desc.value, active.value == "1")
             return self.inventory.create_location(name.value, kind.value, desc.value, active.value == "1")
-        return ft.Column(controls=[panel("Local o centro de distribución", ft.Row(wrap=True, controls=[name, kind, desc, active]),
+        form=panel("Local o centro de distribución", ft.Row(wrap=True, controls=[name, kind, desc, active]),
                          ft.Row(controls=[button("Guardar", lambda e: self.execute(save), True),
-                                          button("Nuevo", lambda e: self._clear_edit())])),
-                         panel("Ubicaciones", self._catalog_table(rows, [("id","ID"),("name","Nombre"),
-                               ("location_type","Tipo"),("description","Descripción"),("active","Activo")]))])
+                                          button("Nuevo", lambda e: self._clear_edit())]))
+        listing=panel("Ubicaciones",button("Nuevo local o CD",lambda e:self._new_catalog_item(),True),self._state_filter("locations"),self._catalog_table(
+                             [r for r in rows if str(r["active"])==self.list_filters.get("locations","1")], [("id","ID"),("name","Nombre"),
+                               ("location_type","Tipo"),("description","Descripción"),("active","Activo")]))
+        return ft.Column(controls=([form] if self.catalog_form_open["locations"] else [])+[listing])
 
     def _clear_edit(self):
         if self.section == "products":
@@ -698,10 +752,23 @@ class InventoryFletApp:
         def save():
             if current: return self.inventory.update_supplier(current["id"],tax.value,name.value,contact.value,active.value=="1")
             return self.inventory.create_supplier(tax.value,name.value,contact.value,active.value=="1")
-        return ft.Column(controls=[panel("Proveedor", ft.Row(wrap=True, controls=[tax,name,contact,active]),
-                         ft.Row(controls=[button("Guardar",lambda e:self.execute(save),True),button("Nuevo",lambda e:self._clear_edit())])),
-                         panel("Proveedores",self._catalog_table(rows,[("id","ID"),("tax_id","CUIT"),("name","Razón social"),
-                                                          ("contact","Contacto"),("active","Activo")]))])
+        listing=panel("Proveedores",ft.Row(wrap=True,controls=[button("Nuevo proveedor",lambda e:self._new_catalog_item(),True),self._search("suppliers","Buscar CUIT o razón social"),self._state_filter("suppliers")]),
+            ft.Container(width=float('inf')))
+        holder=listing.content.controls[-1]
+        def refresh_list():
+            term=self.search_terms['suppliers'].casefold()
+            digits=''.join(c for c in term if c.isdigit())
+            found=[r for r in rows if str(r['active'])==self.list_filters.get('suppliers','1') and
+                   (term in r['name'].casefold() or bool(digits) and digits in r['tax_id'])]
+            holder.content=self._catalog_table(found,[("id","ID"),("tax_id","CUIT"),("name","Razón social"),
+                ("contact","Contacto"),("active","Activo")])
+            self._apply_responsive_layout()
+            self.page.update()
+        self._live_search_update=refresh_list
+        refresh_list()
+        form=panel("Proveedor", ft.Row(wrap=True, controls=[tax,name,contact,active]),
+                   ft.Row(controls=[button("Guardar",lambda e:self.execute(save),True),button("Nuevo",lambda e:self._clear_edit())]))
+        return ft.Column(controls=([form] if self.catalog_form_open["suppliers"] else [])+[listing])
 
     def _products(self):
         rows = self.context["products"]
@@ -715,8 +782,9 @@ class InventoryFletApp:
         price=money_input("Precio ($)",current["price_cents"] if current else None,170,draft.get("price"))
         cost=money_input("Costo de referencia ($)",current["reference_cost_cents"] if current else None,210,draft.get("cost"))
         minimum=number_input("Mínimo",initial("minimum",current["minimum_stock"] if current else ""),110)
-        supplier_ids=",".join(map(str,self.inventory.product_supplier_ids(current["id"]))) if current else ""
-        suppliers=text_input("IDs de proveedores, separados por coma",initial("suppliers",supplier_ids),310)
+        suppliers_by_id={r["id"]:r["tax_id"] for r in self.inventory.suppliers()}
+        supplier_cuits=",".join(suppliers_by_id[i] for i in self.inventory.product_supplier_ids(current["id"])) if current else ""
+        suppliers=text_input("CUIT de proveedores, separados por coma",initial("suppliers",supplier_cuits),310)
         active=choices("Activo",[{"id":"1","name":"Sí"},{"id":"0","name":"No"}],initial("active",current["active"] if current else "1"),110)
         self.product_form_target = self.edit_id
         self.product_form_fields = {"code":code,"name":name,"category":category,"price":price,
@@ -729,7 +797,7 @@ class InventoryFletApp:
                 self.product_drafts.setdefault(target, {})[field] = event.control.value
             control.on_change = remember
         def save():
-            ids=[required_int(part.strip(),"Proveedor",True) for part in (suppliers.value or "").split(",") if part.strip()]
+            ids=self.inventory.resolve_supplier_cuits([part.strip() for part in (suppliers.value or "").split(",") if part.strip()])
             args=(code.value,name.value,selected(category,"categoría"),money_to_cents(price.value,"Precio"),
                   money_to_cents(cost.value,"Costo"),required_int(minimum.value,"Mínimo"))
             if current:
@@ -739,18 +807,29 @@ class InventoryFletApp:
             self.product_drafts.pop(self.edit_id, None)
             self.product_form_fields = None
             return result
-        return ft.Column(controls=[panel("Datos del producto", ft.Text("Completá los datos de catálogo y abastecimiento.",size=12,color=MUTED),
+        listing=panel("Productos",ft.Row(wrap=True,controls=[button("Nuevo producto",lambda e:self._new_catalog_item(),True),self._search("products","Buscar nombre o código"),self._state_filter("products")]),ft.Container(width=float('inf')))
+        holder=listing.content.controls[-1]
+        def refresh_list():
+            term=self.search_terms['products'].casefold()
+            found=[r for r in rows if str(r['active'])==self.list_filters.get('products','1') and
+                   (term in r['name'].casefold() or term in r['code'].casefold())]
+            holder.content=data_table([("id","ID"),("code","Código"),("name","Producto"),
+                ("category_name","Categoría"),("price_cents","Precio"),
+                ("reference_cost_cents","Costo"),("minimum_stock","Mínimo"),("active","Activo")],
+                found,self._pick_edit,money_columns=("price_cents","reference_cost_cents"))
+            self._apply_responsive_layout()
+            self.page.update()
+        self._live_search_update=refresh_list
+        refresh_list()
+        form=panel("Datos del producto", ft.Text("Completá los datos de catálogo y abastecimiento.",size=12,color=MUTED),
                          ft.Row(wrap=True,spacing=12,run_spacing=8,controls=[code,name,category,price]),
                          ft.Row(wrap=True,spacing=12,run_spacing=8,controls=[cost,minimum,suppliers,active]),
-                         ft.Row(controls=[button("Guardar",lambda e:self.execute(save),True),button("Nuevo",lambda e:self._clear_edit())])),
-                         panel("Productos",data_table([("id","ID"),("code","Código"),("name","Producto"),
-                                         ("category_name","Categoría"),("price_cents","Precio"),
-                                         ("reference_cost_cents","Costo"),("minimum_stock","Mínimo"),("active","Activo")],
-                                         rows,self._pick_edit,money_columns=("price_cents","reference_cost_cents")))])
+                         ft.Row(controls=[button("Guardar",lambda e:self.execute(save),True),button("Nuevo",lambda e:self._clear_edit())]))
+        return ft.Column(controls=([form] if self.catalog_form_open["products"] else [])+[listing])
 
     def _stock(self):
         loc=choices("Local",self.context["locals"],self.report_filter.get("stock_loc"),all_option=True)
-        product=choices("Producto",self.context["products"],self.report_filter.get("stock_product"),all_option=True)
+        product=choices("Producto",[p for p in self.context["products"] if p["active"]],self.report_filter.get("stock_product"),all_option=True)
         def apply():
             self.report_filter["stock_loc"]=optional_choice_value(loc)
             self.report_filter["stock_product"]=optional_choice_value(product)
@@ -781,8 +860,12 @@ class InventoryFletApp:
             self.order_lines=[(p,q) for p,q in self.order_lines if p!=pid]+[(pid,existing+amount)]
         def create():
             if not self.order_lines: raise ValueError("Agregá al menos un producto")
-            result=self.inventory.create_replenishment(selected(local,"local"),self.order_lines)
+            if self.suggested_stock_token is not None and selected(local,"local") != self.order_destination:
+                raise ValueError("La sugerencia corresponde a otro local. Vaciá el pedido antes de cambiar el destino.")
+            result=self.inventory.create_replenishment(selected(local,"local"),self.order_lines,
+                expected_stock=self.suggested_stock_token)
             self.order_lines=[]
+            self.suggested_stock_token=None
             self.selected_replenishment=None
             self.preferred_order_id=result
             return result
@@ -791,6 +874,7 @@ class InventoryFletApp:
         orders=self.inventory.replenishments()
         selected_order=next((row for row in orders if row["id"]==self.selected_replenishment),None)
         controls=[panel("Nueva reposición desde el CD",ft.Text(
+                            "Sugerencia precargada: revisá las cantidades. Podés quitar y volver a agregar un producto con otra cantidad. Si cambió el stock, volvé a cargar la sugerencia desde Resumen." if self.suggested_stock_token is not None else
                             "1. Elegí destino, producto y cantidad. 2. Agregá el producto. 3. Creá la orden.",size=12,color=MUTED),
                         ft.Row(wrap=True,controls=[local,product,quantity,
                             button("Agregar producto",lambda e:self.execute(add,"Producto agregado al pedido")),
@@ -826,6 +910,8 @@ class InventoryFletApp:
 
     def _remove_order_line(self, product_id):
         self.order_lines=[line for line in self.order_lines if line[0]!=product_id]
+        if not self.order_lines:
+            self.suggested_stock_token=None
         self.render()
 
     def _pick_replenishment(self, row):
@@ -850,17 +936,21 @@ class InventoryFletApp:
                     disabled=not order_options)])),
                 panel("Remitos y control documental",data_table([("id","ID"),("number","Remito"),
                     ("replenishment_id","Reposición"),("status","Estado"),
-                    ("document_status","Control"),("destination_location_id","Local ID")],notes,
-                    self._pick_note,state_columns=("status","document_status"),can_pick=lambda r:r['status']=='Preparado'),
+                    ("document_status","Control"),("destination_name","Local destino")],notes,
+                    self._pick_note,state_columns=("status","document_status"),can_pick=lambda r:self._note_can_receive_more(r)),
                     ft.Text(f"Remito seleccionado: {current['number']}" if current else "Seleccioná un remito para continuar."),
-                    ft.Text("Seleccionar abre Bultos para remitos Preparados. Verificar un bulto habilita automáticamente su contenido en el stock del local."))])
+                    ft.Text("Seleccionar permite continuar un remito con cantidades pendientes. Verificar un bulto habilita automáticamente su contenido en el stock del local."))])
+
+    def _note_can_receive_more(self, note):
+        if note["document_status"] == "Rechazado":
+            return False
+        return any(row["requested_quantity"] > row["allocated_quantity"]
+                   for row in self.inventory.replenishment_lines(note["replenishment_id"]))
 
     def _pick_note(self,row):
         self.selected_note=row["id"]
         packages=self.context["packages"]
-        if row["document_status"]=="Pendiente" and not any(
-                p["delivery_note_id"]==row["id"] and p["status"] not in ("Preparado","Precintado")
-                for p in packages):
+        if self._note_can_receive_more(row):
             self.selected_package=None
             self.selected_package_line=None
             self.navigate("packages")
@@ -869,9 +959,7 @@ class InventoryFletApp:
 
     def _packages(self):
         notes=self.inventory.delivery_notes()
-        open_notes=[r for r in notes if r["document_status"]=="Pendiente" and not any(
-            p["delivery_note_id"]==r["id"] and p["status"] not in ("Preparado","Precintado")
-            for p in self.context["packages"])]
+        open_notes=[r for r in notes if self._note_can_receive_more(r)]
         note=choices("Remito",[{"id":r["id"],"name":r["number"]} for r in open_notes],self.selected_note)
         if not open_notes:
             note.hint_text="No hay remitos disponibles"
@@ -909,8 +997,6 @@ class InventoryFletApp:
             qty=number_input("Cantidad","",130)
             seal=text_input("Código de precinto")
             status=current["status"]
-            manifest_open=not any(p["delivery_note_id"]==current["delivery_note_id"]
-                                  and p["status"] not in ("Preparado","Precintado") for p in packages)
             def add_content():
                 line_id=selected(line,"línea")
                 self.selected_package_line=line_id
@@ -938,7 +1024,7 @@ class InventoryFletApp:
             controls.append(panel("Operaciones del bulto",
                 ft.Row(wrap=True,controls=[line,qty,button("Agregar contenido",lambda e:self.execute(
                     add_content,"Contenido agregado"),
-                    disabled=status!="Preparado" or not manifest_open)]),
+                    disabled=status!="Preparado")]),
                 ft.Row(wrap=True,controls=[seal,
                     button("Precintar",lambda e:self.execute(lambda:self._seal_package(current["id"],seal.value)),disabled=status!="Preparado"),
                     button("Despachar",lambda e:self.execute(lambda:self.inventory.dispatch_package(current["id"])),
@@ -1124,8 +1210,7 @@ class InventoryFletApp:
             previous=sum(x.quantity for x in self.refund_lines if x.sale_line_id==line_id and x.condition==condition.value)
             self.refund_lines=[x for x in self.refund_lines if not (x.sale_line_id==line_id and x.condition==condition.value)]
             self.refund_lines.append(RefundLineInput(line_id,quantity+previous,condition.value))
-        start,start_control=date_input(self.page,"Desde",self.refund_filter.get("start", ""))
-        end,end_control=date_input(self.page,"Hasta",self.refund_filter.get("end", ""))
+        start,start_control,end,end_control=date_range_inputs(self.page,self.refund_filter.get("start", ""),self.refund_filter.get("end", ""))
         lookup=text_input("Comprobante o ID de venta",self.refund_filter.get("sale", ""),250)
         history=self.sales.refund_history(parse_visible_date(self.refund_filter.get("start")),
                                           parse_visible_date(self.refund_filter.get("end")),
@@ -1137,8 +1222,8 @@ class InventoryFletApp:
         selected_refund=next((r for r in history if r["id"]==self.selected_refund),None)
         def apply_filter():
             new_filter={"start":start.value.strip(),"end":end.value.strip(),"sale":lookup.value.strip()}
-            self.sales.refund_history(parse_visible_date(new_filter["start"]),
-                                      parse_visible_date(new_filter["end"]),new_filter["sale"])
+            first,last=historical_range(new_filter["start"],new_filter["end"])
+            self.sales.refund_history(first,last,new_filter["sale"])
             self.refund_filter=new_filter
             self.selected_refund=None
         controls=[panel("Devolución vinculada a una venta",ft.Row(wrap=True,controls=[sale]),
@@ -1192,17 +1277,27 @@ class InventoryFletApp:
         report_types=[{"id":"revenue","name":"Ventas e ingresos"},
                       {"id":"product_margin","name":"Productos y margen"},
                       {"id":"stock_levels","name":"Existencias y mínimos"},
-                      {"id":"rejected_packages","name":"Bultos rechazados y mermas"}]
+                      {"id":"rejected_packages","name":"Bultos rechazados y mermas"},
+                      {"id":"inventory_needs","name":"Inventario y reposición sugerida"},
+                      {"id":"logistics_performance","name":"Rendimiento logístico"}]
         report=choices("Reporte",report_types,self.report_key,280)
-        start,start_control=date_input(self.page,"Desde",self.report_filter.get("start",""))
-        end,end_control=date_input(self.page,"Hasta",self.report_filter.get("end",""))
-        local=choices("Local",self.context["locals"],self.report_filter.get("location"),all_option=True)
+        start,start_control,end,end_control=date_range_inputs(self.page,self.report_filter.get("start",""),self.report_filter.get("end",""))
+        local=choices("Local",[{"id":r["id"],"name":r["name"]+(" (inactivo)" if not r["active"] else "")}
+            for r in self.context["locations"] if r["location_type"]=="LOCAL"],self.report_filter.get("location"),all_option=True)
         method=choices("Medio de pago",[{"id":m,"name":PAYMENT_METHOD_LABELS[m]} for m in sorted(VALID_METHODS-{'OTRO'})],
                        self.report_filter.get("method"),all_option=True, width=200)
+        def configure_filters(event=None):
+            current=report.value in ('stock_levels','inventory_needs')
+            start_control.disabled=current
+            end_control.disabled=current
+            method.disabled=report.value!='revenue'
+            if event is not None: self.page.update()
+        report.on_change=configure_filters
+        configure_filters()
         def run():
             key=report.value
-            start_iso=parse_visible_date(start.value)
-            end_iso=parse_visible_date(end.value)
+            current=key in ('stock_levels','inventory_needs')
+            start_iso,end_iso=(None,None) if current else historical_range(start.value,end.value)
             if start_iso and end_iso and start_iso>end_iso: raise ValueError("La fecha Desde debe ser anterior o igual a Hasta")
             location_value=optional_choice_value(local)
             method_value=optional_choice_value(method)
@@ -1210,6 +1305,8 @@ class InventoryFletApp:
             if key=="revenue": rows=self.reports.revenue(start_iso,end_iso,loc,method_value)
             elif key=="product_margin": rows=self.reports.product_margin(start_iso,end_iso,loc)
             elif key=="stock_levels": rows=self.reports.stock_levels(loc)
+            elif key=="inventory_needs": rows=self.reports.inventory_needs(loc)
+            elif key=="logistics_performance": rows=self.reports.logistics_performance(start_iso,end_iso,loc)
             else: rows=self.reports.rejected_packages(start_iso,end_iso,loc)
             self.report_key=key; self.report_rows=rows
             self.report_has_run=True
@@ -1218,7 +1315,7 @@ class InventoryFletApp:
         report_columns=[(key,report_field_label(key)) for key in self.report_rows[0]] if self.report_rows else []
         return ft.Column(controls=[panel("Filtros",ft.Row(wrap=True,controls=[report,start_control,end_control,local,method,
                     button("Consultar",lambda e:self.execute(run,"Reporte actualizado"),True)])),
-             panel("Resultados",ft.Text("Importes en centavos. Fechas inclusivas.",size=11,color=MUTED),
+             panel("Resultados",ft.Text("Importes en centavos. Fechas inclusivas. Existencias y reposición muestran el estado actual, sin filtro de fechas.",size=11,color=MUTED),
                    data_table(report_columns,self.report_rows) if self.report_rows else ft.Text(
                        "No hay resultados para los filtros elegidos." if self.report_has_run else "Consultá para ver resultados",color=MUTED),
                    ft.Row(controls=[button("Exportar CSV",lambda e:self._export("csv"),disabled=not self.report_rows),

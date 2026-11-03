@@ -97,6 +97,7 @@ class UIWorkflows(unittest.TestCase):
 
     def test_narrow_forms_and_tables_change_layout_and_restore(self):
         self.app.navigate('products')
+        next(c for c in walk(self.app.section_wrapper) if getattr(c,'text',None)=='Nuevo producto').on_click(None)
         self.field('Producto').value='Borrador conservado'
         self.page.width=420;self.app._on_resized(None)
         self.assertLess(self.field('Producto').width,420)
@@ -109,19 +110,24 @@ class UIWorkflows(unittest.TestCase):
         self.assertFalse(table._table_views[1].visible)
         self.assertEqual(self.field('Producto').value,'Borrador conservado')
 
-    def test_table_shows_latest_five_and_expands_without_shell_rebuild(self):
+    def test_table_paginates_ten_and_preserves_shell(self):
         from inventario.ui_flet import data_table
-        table=data_table([('id','ID')],[{'id':i} for i in range(1,10)])
+        table=data_table([('id','ID')],[{'id':i} for i in range(1,23)])
         table.update=lambda:None
         grid=table._table_views[0].controls[0]
-        self.assertEqual([row.cells[0].content.value for row in grid.rows],['5','6','7','8','9'])
-        next(c for c in walk(table) if getattr(c,'text',None)=='Ver todos').on_click(None)
-        self.assertEqual(len(table._table_views[0].controls[0].rows),9)
-        next(c for c in walk(table) if getattr(c,'text',None)=='Ver últimos 5').on_click(None)
-        self.assertEqual(len(table._table_views[0].controls[0].rows),5)
+        self.assertEqual(len(grid.rows),10)
+        next(c for c in walk(table) if getattr(c,'text',None)=='Siguiente').on_click(None)
+        self.assertEqual(table._page,2)
+        self.assertEqual(table._table_views[0].controls[0].rows[0].cells[0].content.value,'11')
+        next(c for c in walk(table) if getattr(c,'text',None)=='Siguiente').on_click(None)
+        self.assertEqual(table._page,3)
+        self.assertEqual(len(table._table_views[0].controls[0].rows),2)
+        next(c for c in walk(table) if getattr(c,'text',None)=='Anterior').on_click(None)
+        self.assertEqual(table._page,2)
 
     def test_resize_uses_event_width_even_if_page_width_is_stale(self):
         self.app.navigate('products')
+        next(c for c in walk(self.app.section_wrapper) if getattr(c,'text',None)=='Nuevo producto').on_click(None)
         self.page.width=1400
         self.app._on_resized(SimpleNamespace(width=400))
         self.assertLess(self.field('Producto').width,400)
@@ -162,11 +168,11 @@ class UIWorkflows(unittest.TestCase):
         self.assertFalse(split.wrap)
         self.assertIs(self.app.root,self.root)
 
-    def test_selected_order_stays_visible_in_five_row_preview(self):
+    def test_selected_order_is_highlighted_on_its_page(self):
         from inventario.ui_flet import data_table,PALE
         table=data_table([('id','ID')],[{'id':i} for i in range(1,10)],selected_id=1)
         rows=table._table_views[0].controls[0].rows
-        self.assertEqual([row.cells[0].content.value for row in rows],['1','6','7','8','9'])
+        self.assertEqual([row.cells[0].content.value for row in rows],[str(i) for i in range(1,10)])
         self.assertEqual(rows[0].color,PALE)
 
     def test_package_selection_opens_exclusive_detail_and_back_highlights_row(self):
@@ -262,17 +268,49 @@ class UIWorkflows(unittest.TestCase):
         self.assertFalse(overview.wrap)
         self.assertIs(self.app.root,self.root)
 
-    def test_dashboard_contains_metrics_without_shortcuts_or_tables(self):
+    def test_dashboard_has_three_views_four_kpis_and_persistent_filters(self):
         import flet as ft
         self.app.navigate('dashboard')
+        fn,args=self.page.tasks[-1]
+        asyncio.run(fn(*args))
         controls=list(walk(self.app.main_content))
-        self.assertFalse(any(isinstance(c,ft.DataTable) for c in controls))
-        self.assertFalse(any(getattr(c,'value',None)=='Accesos directos' for c in controls))
-        self.assertFalse(any(isinstance(c,(ft.ElevatedButton,ft.OutlinedButton,ft.TextButton)) for c in controls))
         text=[getattr(c,'value',None) for c in controls]
-        self.assertIn('Ventas de hoy',text)
-        self.assertIn('Productos activos',text)
-        self.assertIn('DISPONIBLES',text)
+        for label in ('Ventas netas','Margen bruto estimado','Productos con stock crítico','Bultos pendientes'):
+            self.assertIn(label,text)
+        view=self.app.dashboard_view
+        view.period.value='week';view.refresh()
+        self.app.navigate('products');self.app.navigate('dashboard')
+        self.assertIs(self.app.root,self.root)
+        self.assertEqual(view.period.value,'week')
+        fn,args=self.page.tasks[-1];asyncio.run(fn(*args))
+        for section in ('general','inventory','logistics'):
+            view.show(section)
+            for width in (320,800,1400):
+                self.app._on_resized(SimpleNamespace(width=width))
+                self.assertIs(self.app.root,self.root)
+        self.assertTrue(any(isinstance(c,ft.DataTable) for c in walk(view.body)))
+
+    def test_dashboard_ignores_late_response_after_leaving(self):
+        view=self.app.dashboard_view
+        fn,args=self.page.tasks[-1]
+        self.app.navigate('products')
+        asyncio.run(fn(*args))
+        self.assertIsNone(view.data)
+        self.assertEqual(self.app.section,'products')
+
+    def test_dashboard_suggestion_is_a_draft_until_confirmation(self):
+        inv=InventoryService(self.path)
+        product=next(r for r in inv.products() if r['id']==self.product)
+        inv.update_product(self.product,product['code'],product['name'],product['category_id'],19600,10000,15)
+        before=len(inv.replenishments())
+        local=next(r['id'] for r in inv.locations() if r['location_type']=='LOCAL')
+        self.app.dashboard_view._prepare(local)
+        self.assertEqual(self.app.section,'replenishments')
+        self.assertEqual(self.app.order_lines,[(self.product,5)])
+        self.assertEqual(len(inv.replenishments()),before)
+        self.click('Crear reposición')
+        self.assertEqual(len(inv.replenishments()),before+1)
+        self.assertIsNone(self.app.suggested_stock_token)
 
     def test_package_selector_explains_when_no_notes_are_available(self):
         self.app.navigate('packages')
@@ -291,6 +329,7 @@ class UIWorkflows(unittest.TestCase):
 
     def test_sidebar_pushes_content_and_preserves_product_draft(self):
         self.app.navigate('products')
+        next(c for c in walk(self.app.section_wrapper) if getattr(c,'text',None)=='Nuevo producto').on_click(None)
         field=self.field('Producto');field.value='Sin perder el formulario'
         body=self.app.root.controls[1]
         self.assertIs(body.controls[0],self.app.sidebar)

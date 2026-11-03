@@ -67,13 +67,10 @@ class AuditRegressions(unittest.TestCase):
         self.inv.verify_delivery_note(note)
         self.assertEqual(self.balance(), (2, 0))
         self.inv.verify_delivery_note(note)  # Compatibilidad sin duplicar stock.
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.inv.create_package(note, "B-3")
-        later = self.inv.create_delivery_note(order, "R-LATER")
-        replacement = self.package(later, line, 3, "B-LATER")
+        replacement = self.package(note, line, 3, "B-3")
         self.dispatch_receive(replacement)
         self.inv.verify_package(replacement)
-        self.inv.verify_delivery_note(later)
+        self.inv.verify_delivery_note(note)
         self.assertEqual(self.balance(), (5, 0))
         self.assertEqual(self.inv.replenishments()[0]["status"], "CERRADA")
         with connect(self.path) as db:

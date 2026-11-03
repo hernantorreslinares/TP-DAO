@@ -1,5 +1,20 @@
 """Consultas de reportes; devuelven filas de lectura sin lógica de presentación."""
 
+# Hechos económicos compartidos por reportes y tablero. Las devoluciones se
+# atribuyen a su fecha y solo las vendibles revierten el costo histórico.
+FINANCIAL_EVENTS = """
+    SELECT s.location_id, sl.product_id, s.occurred_at,
+           sl.quantity quantity, sl.quantity*sl.unit_price_cents gross,
+           0 refund, sl.quantity*sl.unit_cost_cents cost
+    FROM sales s JOIN sale_lines sl ON sl.sale_id=s.id
+    UNION ALL
+    SELECT s.location_id, sl.product_id, r.occurred_at,
+           -rl.quantity, 0, rl.amount_cents,
+           CASE WHEN rl.condition='VENDIBLE' THEN -rl.quantity*sl.unit_cost_cents ELSE 0 END
+    FROM refunds r JOIN sales s ON s.id=r.sale_id
+    JOIN refund_lines rl ON rl.refund_id=r.id
+    JOIN sale_lines sl ON sl.id=rl.sale_line_id
+"""
 
 class ReportDAO:
     def __init__(self, connection):
@@ -33,21 +48,12 @@ class ReportDAO:
         if end_date: clauses.append("date(events.occurred_at, '-3 hours')<=date(?)"); params.append(end_date)
         if location_id is not None: clauses.append("events.location_id=?"); params.append(location_id)
         where=" WHERE " + " AND ".join(clauses) if clauses else ""
-        return list(self.connection.execute(f"""WITH events AS (
-          SELECT sl.product_id,s.location_id,s.occurred_at,sl.quantity sold_quantity,
-            0 returned_quantity,sl.quantity*sl.unit_price_cents gross_sales_cents,
-            0 refunds_cents,sl.quantity*(sl.unit_price_cents-sl.unit_cost_cents) margin_cents
-          FROM sale_lines sl JOIN sales s ON s.id=sl.sale_id
-          UNION ALL
-          SELECT sl.product_id,s.location_id,r.occurred_at,0,rl.quantity,0,rl.amount_cents,
-            -rl.amount_cents + CASE WHEN rl.condition='VENDIBLE' THEN rl.quantity*sl.unit_cost_cents ELSE 0 END
-          FROM refund_lines rl JOIN refunds r ON r.id=rl.refund_id
-          JOIN sale_lines sl ON sl.id=rl.sale_line_id JOIN sales s ON s.id=r.sale_id
-        ) SELECT p.id product_id,p.code,p.name,
-          SUM(events.sold_quantity) sold_quantity,SUM(events.returned_quantity) returned_quantity,
-          SUM(events.sold_quantity-events.returned_quantity) net_quantity,
-          SUM(events.gross_sales_cents) gross_sales_cents,SUM(events.refunds_cents) refunds_cents,
-          SUM(events.margin_cents) estimated_margin_cents
+        return list(self.connection.execute(f"""WITH events AS ({FINANCIAL_EVENTS})
+          SELECT p.id product_id,p.code,p.name,
+          SUM(MAX(events.quantity,0)) sold_quantity,SUM(MAX(-events.quantity,0)) returned_quantity,
+          SUM(events.quantity) net_quantity,
+          SUM(events.gross) gross_sales_cents,SUM(events.refund) refunds_cents,
+          SUM(events.gross-events.refund-events.cost) estimated_margin_cents
           FROM events JOIN products p ON p.id=events.product_id {where}
           GROUP BY p.id,p.code,p.name ORDER BY net_quantity DESC,p.name""",params))
 
